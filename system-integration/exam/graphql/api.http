@@ -1,0 +1,42 @@
+@url = http://localhost:8080/graphql
+
+### 01. Alle bøger — forvent en liste i data.books
+POST {{url}}
+Content-Type: application/json
+
+{"query": "{ books { id title author } }"}
+
+### 02. Én bog — forvent bogen med id 1
+POST {{url}}
+Content-Type: application/json
+
+{"query": "query ($id: ID!) { book(id: $id) { id title author } }", "variables": {"id": "1"}}
+
+### 03. Login — forvent et token i data.login
+# @name login
+POST {{url}}
+Content-Type: application/json
+
+{"query": "mutation ($username: String!, $password: String!) { login(username: $username, password: $password) }", "variables": {"username": "student", "password": "ExamPassword123!"}}
+
+### 04. Opret bog — forvent den nye bog i data.createBook
+# @name createBook
+POST {{url}}
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.login}}
+
+{"query": "mutation ($title: String!, $author: String!) { createBook(title: $title, author: $author) { id title author } }", "variables": {"title": "Eksamensbogen", "author": "Student"}}
+
+### 05. Slet den oprettede bog — forvent data.deleteBook = true
+POST {{url}}
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.login}}
+
+{"query": "mutation ($id: ID!) { deleteBook(id: $id) }", "variables": {"id": "{{createBook.response.body.$.data.createBook.id}}"}}
+
+### 06. Logout — forvent data.logout = true
+POST {{url}}
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.data.login}}
+
+{"query": "mutation { logout }"}
