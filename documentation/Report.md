@@ -572,36 +572,221 @@ Coverage excludes unrestricted concurrency, contradictory outcomes and host-fail
 
 # 5. Project management and team collaboration
 
-## 5.1. Strategy and collaboration
+## 5.1. Introduction to the project management and team collaboration
 
-The adopted approach is lightweight and Scrum-inspired: short sprints, brief standups, a To Do / In Progress / Review / Done board, demonstration and retrospective. This is a working agreement, not evidence that ceremonies occurred. Done requires acceptance behaviour, relevant checks and updated contracts/documentation. The September–November plan is distinct from dated verification results.
+The development of AJ Motors was organised around the decomposition of the system into individual microservices. This approach allows development tasks to be divided into smaller, manageable areas of responsibility while maintaining a shared understanding of the overall system architecture.
 
-Observed technical corrections include replacing shared projection access with an owner API, retaining saga signals for retries, consolidating local administration and introducing change-aware CI gates. These source/test observations do not establish attendance or individual personal experience.
+The project is maintained in a shared GitHub repository using a monorepo structure. Each microservice is located in a separate directory with its own source code, configuration, dependencies, tests and documentation. This structure provides a common development environment while allowing individual services to be developed and tested independently.
 
-## 5.2. Methods, responsibilities and evidence
+Although the microservices have separate responsibilities, collaboration is necessary because changes to one service may affect other parts of the distributed system. This is particularly relevant when modifying REST endpoints, asynchronous message contracts or business workflows involving multiple services.
 
-| Proposed owner | Responsibility | Reviewer |
-| --- | --- | --- |
-| Ahmad | Users, identity and access | Jeppe |
-| Jeppe | Products, catalogue, GraphQL and AI | Asger |
-| Asger | Orders, Payments, reliability and confirmation | Laith |
-| Laith | Kubernetes, observability, delivery and restore | Ahmad |
+The group adopted a lightweight, Scrum-inspired approach to project management, with an emphasis on iterative development, communication and shared technical decisions. The approach was intended to provide flexibility while maintaining a common direction throughout the project.
 
-Frontend, contracts, tests and report accompany each workstream. The allocation is a review plan, not attribution of existing code. Actual issues/PRs should identify owner, reviewer and acceptance evidence.
+Shared architecture diagrams, API contracts and implementation plans support collaboration by providing a common reference for service responsibilities and communication boundaries.
 
-Each participant has a planned workstream and review role, sharing frontend/test/report work. This does not measure historical effort. Authentic per-student branches/PRs remain part of the final delivery; this report does not include a verified per-author commit or review ledger and therefore does not establish historical contribution shares or equal working hours.
+## 5.2. Description of the methods used during the project
 
-## 5.3. Versioning strategies
+### Iterative development
 
-**Source.** The group uses `Development` for development and testing, and `main` (Main) as the stable production/release branch. Changes are always tested in Development before a pull request merges them into main. Failed checks are resolved before promotion. This separation reduces the risk of untested changes reaching the production branch; merging alone does not deploy production. CI checks are described in Section 3.2.2; branch protection remains unverified (Appendix E). Release manifests bind image digests to a source revision; shared Maven `1.0.0` coordinates builds.
+The project follows an iterative and incremental development approach. Rather than implementing the complete distributed system in a single development phase, functionality is introduced progressively.
 
-**Data.** SQL owners apply immutable Flyway migrations before Hibernate validation. Fresh databases run the full sequence; existing reviewed local schemas require explicit baseline opt-in. Upgrade tests and migration proofs gate deployment. Orders V3 preserves status transitions separately from mutable details. Backups/restore and MongoDB deletion fences are owner responsibilities. Application rollback never reverses database history. [23]
+The development can be divided into the following stages:
 
-**Interfaces.** REST uses `/api/v1`; breaking changes require migration or a new version. GraphQL adds compatible fields/deprecations with schema checks. Message schemaVersion 1 differs from product-state version; unknown envelopes dead-letter and legacy raw payloads remain readable. This does not establish arbitrary mixed-binary rolling compatibility. [19]
+1. Definition of the system architecture and service responsibilities.
+2. Establishment of the Maven project structure and individual microservices.
+3. Implementation of REST endpoints and database persistence.
+4. Introduction of Docker Compose and service communication.
+5. Implementation of asynchronous business workflows through RabbitMQ.
+6. Introduction of authentication, authorisation and automated testing.
+7. Refinement of service boundaries, reliability mechanisms and documentation.
+
+This approach allows individual components to be verified before introducing additional dependencies and more complex distributed behaviour.
+
+### Task management and collaboration
+
+Development tasks are organised around the responsibilities of the individual microservices and shared infrastructure. The repository contains `documentation/TODO.md` and `documentation/IMPLEMENTATION-PLAN.md`, which provide a structured overview of development tasks and planned implementation activities.
+
+The proposed Scrum-inspired working model uses short development iterations, task prioritisation, progress discussions and reviews. Tasks can be organised into four stages:
+
+| Stage | Description |
+| --- | --- |
+| To Do | Identified requirements, improvements and unresolved tasks. |
+| In Progress | Tasks currently being implemented. |
+| Review | Implemented functionality requiring verification or feedback. |
+| Done | Functionality that satisfies its acceptance criteria and relevant tests. |
+
+A task should not be considered complete solely because its implementation is finished. Relevant tests, communication contracts and documentation should also be updated where necessary.
+
+### Continuous integration and collaboration
+
+Automated testing supports collaboration by detecting errors introduced through source-code changes. The GitHub Actions workflows execute service-specific tests, integration tests and static analysis, providing feedback before changes are incorporated into the shared codebase.
+
+The reusable service CI workflow provides a consistent verification procedure across the individual microservices. This reduces differences in build and testing procedures between services.
+
+Architectural decisions are documented separately. For example, the decision to remove direct MongoDB access from Product Synchronizer and introduce an authenticated internal API in Product View demonstrates how the architecture can be refined during development.
+
+This change improved database ownership but also introduced an additional HTTP communication boundary that required corresponding error handling and integration tests.
+
+The combination of iterative development, documented decisions and automated verification supports collaboration without requiring every microservice to be developed simultaneously.
+
+## 5.3. Versioning strategies for the source code, databases, and APIs
+
+Versioning is particularly important in a distributed system because individual services, databases and communication contracts may evolve independently. Changes must therefore be managed without introducing unintended incompatibilities between system components.
+
+### 5.3.1. Source code versioning
+
+Git is used for source-code version control, while GitHub provides a shared repository for collaboration, change tracking and automated verification.
+
+The project uses a monorepo structure containing the individual microservices, shared libraries, infrastructure configuration, automated tests and documentation.
+
+The `main` branch represents the shared integration branch. Separate development branches allow functionality and technical changes to be implemented without immediately modifying the shared branch.
+
+Examples of development branches include:
+
+| Branch | Purpose |
+| --- | --- |
+| `main` | Shared integration branch. |
+| `product-database-design` | Development of the product database structure. |
+| `rest` | Development related to REST communication. |
+| `docker-fix` | Corrections to the container environment. |
+| `port-and-db-fix` | Corrections to port configuration and database connectivity. |
+
+Changes are recorded through Git commits, providing a history of modifications and allowing previous versions of the source code to be inspected.
+
+Pull requests provide a mechanism for integrating development branches into the shared branch. They allow changes to be inspected and automated checks to be executed before integration.
+
+The intended workflow is to develop changes in separate branches, execute relevant tests, create a pull request and merge the changes after successful verification.
+
+Mandatory review and branch-protection settings are not established by the local repository alone.
+
+The Maven parent project also provides shared version and dependency management. This ensures consistency across services, although the shared build configuration introduces a degree of coupling between otherwise independently runnable microservices.
+
+### 5.3.2. Database versioning
+
+Each domain microservice owns its database, as described in Section 2.2. Database schemas must therefore evolve independently while remaining compatible with their owning applications.
+
+Flyway is used to manage schema migrations for the PostgreSQL databases belonging to Users, Products, Orders and Payments.
+
+Migration scripts are stored within the corresponding microservice under `src/main/resources/db/migration`. Each migration has a version number and a descriptive name.
+
+Examples of implemented migrations include:
+
+| Migration | Purpose |
+| --- | --- |
+| `V1__existing_domain_baseline.sql` | Establishes the initial database schema. |
+| `V2__command_keys_and_access.sql` | Introduces command deduplication and access-related structures. |
+| `V3__state_history.sql` | Introduces persistent state history in relevant services. |
+| `V4__saga_recovery.sql` | Introduces recovery structures for distributed business workflows. |
+
+Flyway records applied migrations in a schema-history table. This allows the application to identify which schema versions have already been applied and which migrations remain outstanding.
+
+Previously applied migrations should remain unchanged. New schema modifications are introduced through additional versioned migration scripts rather than modifying existing migration history.
+
+This approach improves reproducibility across development environments and reduces the need for manual database modifications.
+
+Product View uses MongoDB rather than PostgreSQL. Its document model is not managed through the same SQL migration mechanism. Instead, product snapshots contain a version field that allows the projection to reject obsolete updates and preserve the latest known product state.
+
+The product-state version must not be confused with a database schema version. Changes to the MongoDB document structure still require compatibility considerations when existing documents and application versions coexist.
+
+Database versioning remains separate from source-code versioning. Reverting an application commit or container image does not automatically reverse an applied database migration. Database changes must therefore consider compatibility with existing application versions and potential recovery procedures. [23]
+
+### 5.3.3. API versioning
+
+The microservices communicate through REST, GraphQL and asynchronous RabbitMQ messages. Each communication mechanism requires a versioning strategy appropriate to its contract.
+
+REST endpoints use the `/api/v1` prefix:
+
+```text
+/api/v1/users
+/api/v1/products
+/api/v1/orders
+/api/v1/payments
+```
+
+The version prefix provides an explicit boundary between API versions. Backwards-compatible changes can remain within the existing version, while incompatible changes should introduce a new API version or a coordinated migration procedure.
+
+This allows service interfaces to evolve without requiring every consumer to change immediately.
+
+GraphQL uses a typed schema to define the available queries, arguments and response fields. Its intended evolution strategy is to introduce compatible fields and deprecate obsolete fields before removing them. This reduces the need to introduce a separate endpoint version for every schema change. [19]
+
+Asynchronous communication uses a shared message envelope containing a `schemaVersion` field. The current message-contract version is `1`.
+
+The envelope also contains an event identifier, event type, timestamp, correlation identifier and payload. The schema version allows consumers to distinguish supported message formats from incompatible ones.
+
+This is particularly important because messages may remain in RabbitMQ while a consumer is unavailable or undergoing an update. A service may therefore receive messages created by an earlier application version.
+
+OpenAPI, GraphQL schema definitions and AsyncAPI provide documented contracts for these communication mechanisms. Changes to these contracts should be coordinated with their consumers and verified through automated tests. [21], [22]
+
+The current versioning mechanisms establish a foundation for interface evolution. They do not independently guarantee compatibility between arbitrary combinations of deployed service versions.
 
 ## 5.4. Documentation strategy
 
-Per-service documentation, OpenAPI/Swagger, GraphQL SDL and AsyncAPI describe interfaces. Reviews update contracts, tests, figures and prose together. This PDF includes ownership, architecture, workflow rules, verification and installation without requiring separate documentation. [21], [22]
+Documentation is maintained alongside the source code in the shared GitHub repository. This approach allows documentation changes to be version-controlled together with the implementation and reviewed when technical changes are introduced.
+
+The documentation strategy distinguishes between project-level documentation, service-specific documentation, communication contracts and architectural decisions.
+
+### Project-level documentation
+
+The root `README.md` provides an introduction to AJ Motors, installation instructions, Docker Compose commands, service descriptions and development-environment information.
+
+The `documentation` directory contains more detailed descriptions of individual technical areas.
+
+| Document | Purpose |
+| --- | --- |
+| `API.md` | REST API endpoints and communication. |
+| `ASYNC.md` | Asynchronous communication and message flows. |
+| `AUTH.md` | Authentication and authorisation configuration. |
+| `PROJECTION.md` | Catalogue synchronisation and projection ownership. |
+| `TESTING.md` | Automated testing and verification procedures. |
+| `DEMO_DATA.md` | Demonstration data and its configuration. |
+| `IMPLEMENTATION-PLAN.md` | Planned implementation activities. |
+| `TODO.md` | Remaining development tasks. |
+
+Separating documentation into technical areas makes it easier to locate relevant information without requiring developers to read a single extensive document.
+
+### Service-specific documentation
+
+Individual microservices contain their own `README.md` files. These describe their responsibilities, dependencies and service-specific configuration.
+
+This supports independent development by allowing a developer to understand an individual service without first examining the entire system.
+
+However, service-specific documentation must remain consistent with the shared architecture and communication contracts.
+
+### API and communication documentation
+
+REST interfaces are documented using OpenAPI specifications stored under `documentation/contracts/openapi`. These specifications describe endpoints, request structures and response formats.
+
+The GraphQL schema is maintained in the Product View service and defines the catalogue query interface.
+
+Asynchronous communication is documented through `documentation/contracts/asyncapi.json`, which describes the message-based interfaces used by the distributed system.
+
+Machine-readable contracts complement written documentation by allowing interface definitions to be validated automatically as part of the CI pipeline. [21], [22]
+
+### Architectural decision records
+
+Architectural Decision Records (ADRs) are used to document selected technical decisions and their reasoning.
+
+The repository contains the following decision records:
+
+| Decision record | Subject |
+| --- | --- |
+| `001-local-oidc.md` | Local OpenID Connect authentication. |
+| `002-projection-ownership.md` | Database ownership and catalogue synchronisation. |
+| `003-asynchronous-commerce.md` | Asynchronous reservation and payment workflows. |
+
+These records preserve the reasoning behind architectural choices rather than only describing the resulting implementation. This is useful when revisiting decisions or evaluating alternative approaches.
+
+### Architecture diagrams and maintenance
+
+The system architecture, database structure and API contracts are documented through PlantUML diagrams and exported SVG figures.
+
+The editable diagram sources are maintained under `documentation/application`, allowing architectural changes to be reflected in the diagrams without recreating them manually.
+
+Documentation should be updated whenever a change affects service responsibilities, database schemas, API contracts or deployment procedures.
+
+Maintaining documentation within the repository provides traceability between implementation and documentation changes. However, version control alone does not guarantee that documentation remains accurate. Documentation review should therefore form part of the development and verification process.
+
+The overall strategy supports maintainability, knowledge sharing and collaboration by making both the implemented system and the reasoning behind its design accessible to the development team.
 
 # 6. Discussion
 
