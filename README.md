@@ -186,8 +186,8 @@ python scripts/export_report.py
 ```
 
 Resultatet er [documentation/Report.pdf](documentation/Report.pdf). Eksporten laver
-vektorfigurer, opdaterer indholdsfortegnelse og figurliste, kontrollerer sidetal og
-afviser en rapport over 30 fysiske sider, inklusive den unummererede forside.
+vektorfigurer, opdaterer indholdsfortegnelse og figurliste og kontrollerer sidetal
+uden en fast grænse for rapportens længde.
 Mellemfiler og LaTeX-log gemmes i `test-results/report-latex/`; eksportmetadata findes i
 [documentation/evidence/report-export.json](documentation/evidence/report-export.json).
 Luk PDF'en i en fremviser, der låser filen, hvis Windows afviser at overskrive den.
