@@ -790,56 +790,604 @@ The overall strategy supports maintainability, knowledge sharing and collaborati
 
 # 6. Discussion
 
-## 6.1. Advantages and challenges of distribution
+## 6.1. Advantages and challenges of distributed systems
 
-Separating domains makes ownership and failure behaviour visible. An inventory rule belongs in Products, while recording payment belongs in Payments. The separate catalogue can keep serving its existing projection while product-message processing is temporarily interrupted.
+### Application perspective
 
-The cost is distributed coordination.
+One of the main advantages of the distributed architecture in AJ Motors is the separation of business responsibilities. Users manages customer information, Products manages vehicle inventory, Orders manages reservations, and Payments manages payment registration. Each service is responsible for its own business logic and data.
 
-This is an educational distributed architecture. [3]
+This separation improves maintainability and allows individual services to be developed, tested, deployed and scaled independently, provided that their communication contracts remain compatible.
 
-## 6.2. Pattern benefits and costs
+For example, Product View primarily handles catalogue queries, while Products handles inventory modifications and reservations. Separating these responsibilities allows the read-intensive catalogue to evolve independently of the transactional inventory service.
 
-CQRS separates catalogue reads from authoritative writes while adding projection lag and recovery work.
+The architecture also provides partial fault isolation. If RabbitMQ becomes temporarily unavailable, outgoing messages can be retained through the transactional outbox. Similarly, Product View can continue serving previously synchronised catalogue data while product updates are delayed.
 
-Named patterns do not guarantee their intended outcomes. Versioned projection updates do not prove every handler commutative or safe across concurrent replicas.
+However, fault isolation does not guarantee that the entire system remains functional when a dependency fails. An unavailable Products service prevents new reservations from being completed, even if Orders remains operational.
+
+The main disadvantage is the complexity introduced by communication between services. Operations that could be implemented within a single database transaction in a monolithic application must instead be coordinated through multiple independent services.
+
+For example, reserving a car requires customer validation, inventory reservation and order-state updates. Each operation may succeed or fail independently, introducing challenges such as delayed messages, duplicate delivery, incomplete business operations and temporary inconsistencies.
+
+RabbitMQ reduces direct runtime dependencies between services but introduces a shared infrastructure dependency that must be monitored and maintained. Correlation identifiers, logging and monitoring therefore become important for identifying failures across service boundaries.
+
+For a platform of AJ Motors' current size, a modular monolithic architecture would likely require less infrastructure and operational effort. As illustrated in Figure 14, the distributed architecture trades simpler transaction management and deployment for independent service ownership and scalability.
+
+Although a modular monolithic architecture could potentially satisfy the current functional requirements, the distributed approach was selected to investigate asynchronous communication, distributed consistency and failure recovery, which are central objectives of the project.
+
+![Figure 14 — Monolithic vs. distributed architecture](report-figures/mono-vs-distributed-architecture.png)
+
+*Figure 14. Comparison of monolithic and distributed architectures, illustrating the trade-offs between simplicity, service independence and data ownership.*
+
+### Database perspective
+
+AJ Motors follows the database-per-service pattern, where each domain service owns its persistent data. Users, Products, Orders and Payments use separate PostgreSQL databases, while Product View uses MongoDB.
+
+An important advantage is that each service controls its own database schema, transactions and access rules. Internal database changes do not directly affect other services, provided that their public communication contracts remain compatible.
+
+The architecture also supports polyglot persistence. PostgreSQL is used for transactional business operations requiring relational constraints and consistency, while MongoDB is used for the denormalised catalogue read model. This allows database technologies to be selected according to the requirements of individual services.
+
+However, separate databases introduce consistency and query challenges. Foreign-key constraints cannot be enforced across independently owned databases, and conventional relational joins are no longer directly available across service boundaries.
+
+For example, Orders stores customer and product UUIDs without having direct access to the Users or Products databases. The validity of these references must therefore be established through service communication.
+
+A successful local database transaction does not guarantee that the complete distributed business operation has succeeded. An order may exist in the Orders database while customer validation or inventory reservation remains incomplete. The system addresses this through explicit order states, asynchronous communication and compensating operations.
+
+Another disadvantage is data duplication. Product View maintains a separate representation of product data originating from Products. Although this improves query independence, it introduces additional storage requirements and temporary inconsistencies.
+
+The database-per-service pattern therefore trades immediate cross-service consistency and simple relational queries for stronger ownership boundaries and independent service evolution. Its suitability depends on whether the benefits of service independence justify the additional coordination and operational complexity.
+
+
+## 6.2. Pros and cons of the patterns used
+
+Several architectural patterns are implemented in AJ Motors to address challenges related to distributed communication, data consistency and service independence.
+
+Although these patterns provide solutions to specific problems, their implementation also introduces complexity that must be justified by the requirements of the system.
+
+### CQRS
+
+Command Query Responsibility Segregation (CQRS) separates operations that modify data from operations that retrieve data. In AJ Motors, Products represents the command side, while Product View represents the query side. [6]
+
+Products maintains authoritative vehicle information in PostgreSQL, while Product View maintains a denormalised catalogue representation in MongoDB.
+
+The main advantage is that read and write operations can be optimised independently. Catalogue queries do not directly compete with inventory transactions in the Products database, and the MongoDB document structure can be designed around the requirements of the frontend.
+
+Product View can also continue serving previously synchronised catalogue data when Products is temporarily unavailable.
+
+The main disadvantage is eventual consistency. A product modification in Products must be published through RabbitMQ, processed by Product Synchronizer and stored in Product View before becoming visible in the catalogue.
+
+As illustrated in Figure 15, this introduces a temporary inconsistency window in which a car may appear available in the catalogue even though it has already been reserved.
+
+![Figure 15 — Eventual consistency in CQRS](report-figures/cqrs-eventual-consistency.png)
+
+*Figure 15. Temporary inconsistency between Products and Product View during asynchronous synchronisation.*
+
+The authoritative reservation decision therefore remains in Products. The catalogue provides information for browsing but cannot determine whether a reservation should succeed.
+
+CQRS also introduces additional infrastructure, including a separate database, a synchronisation service and message-processing logic. These components require additional monitoring, testing and failure handling.
+
+For a small application with limited read traffic, this complexity may outweigh the performance benefits. In AJ Motors, the main architectural benefit is the separation of transactional inventory operations from catalogue queries rather than a guaranteed improvement in performance.
+
+### Saga pattern
+
+The Saga pattern coordinates reservation and payment workflows across independently owned services and databases. [8]
+
+Instead of executing a single distributed database transaction, the workflow consists of multiple local transactions connected through asynchronous messages.
+
+The main advantage is that each service retains ownership of its transactions without requiring a shared database or a distributed transaction lock throughout the complete business operation.
+
+The pattern also supports compensating operations. If a payment fails, Products releases the reserved car and Orders changes the order to `FAILED`.
+
+However, compensation is not equivalent to a traditional database rollback. The original transactions have already been committed, and additional operations are required to restore an acceptable business state.
+
+Compensation messages may also be delayed, duplicated or received in an unexpected order.
+
+A particularly important challenge in AJ Motors is distinguishing between a confirmed payment failure and an unknown payment outcome. Automatically releasing inventory when the payment outcome is uncertain could create an inconsistent business situation.
+
+The `REVIEW_REQUIRED` state and payment reconciliation address selected ambiguous payment scenarios without immediately releasing inventory.
+
+The Saga pattern is therefore justified by the distributed nature of the reservation and payment workflow, but it requires significantly more explicit state management and recovery logic than a local database transaction.
+
+### Transactional outbox
+
+The transactional outbox pattern addresses the consistency problem between database updates and message publication. [9]
+
+Without an outbox, a service could successfully commit a database transaction but fail before publishing the corresponding RabbitMQ message.
+
+AJ Motors stores the business update and its outgoing message within the same local database transaction. An outbox worker subsequently publishes the stored message to RabbitMQ.
+
+This allows committed changes to remain available for publication even when the message broker becomes temporarily unavailable.
+
+The disadvantage is the additional database workload, background processing and operational responsibility. Outbox entries must be monitored to detect delayed publication and growing backlogs.
+
+Furthermore, a message may be published more than once if a service fails after publication but before marking the corresponding outbox entry as processed.
+
+The transactional outbox improves publication reliability but does not independently guarantee exactly-once processing. Its effectiveness therefore depends on consumers being able to handle duplicate messages safely.
+
+### Idempotence and the transactional inbox
+
+AJ Motors uses inbox records, stable event identifiers and business-state validation to handle repeated messages.
+
+Idempotence ensures that processing the same operation multiple times does not introduce additional unintended business effects.
+
+For example, receiving the same payment outcome repeatedly must not create additional payments or incorrectly modify an already completed order.
+
+This is important because RabbitMQ acknowledgements and network failures may cause previously delivered messages to be received again. [7]
+
+The main disadvantage is that services must maintain additional processing information and duplicate-detection rules. Inbox records also require an appropriate retention strategy, since removing them too early could allow previously processed messages to be accepted again.
+
+Idempotence does not automatically resolve conflicts between different operations. Messages with different identifiers may still produce conflicting business outcomes, requiring additional state validation.
+
+The transactional inbox and idempotent handlers therefore complement the transactional outbox by addressing reliability from the consumer perspective.
+
+### Commutative message handling and immutable information
+
+Distributed systems cannot always guarantee that related messages arrive in the expected order.
+
+Product View addresses this through versioned product snapshots. An older product version is ignored when a newer version has already been stored.
+
+Products also retains selected cancellation and failure signals so that a delayed reservation request cannot incorrectly reserve inventory after the corresponding operation has already been cancelled.
+
+These mechanisms reduce the system's dependency on a specific message-processing order.
+
+However, not every business operation is naturally commutative. Payment completion, cancellation and inventory reservation have different meanings depending on the current business state.
+
+Explicit state-transition rules are therefore still necessary.
+
+Immutable information, such as deletion markers, versioned snapshots and status-history records, supports traceability and protects against selected outdated updates.
+
+The disadvantage is additional storage and lifecycle-management complexity.
+
+AJ Motors uses selected immutable records rather than implementing full event sourcing. This provides traceability where required without introducing the complexity of reconstructing every business entity from its complete event history.
+
+### Caching
+
+Product View uses a cache-aside approach for selected paginated GraphQL catalogue queries.
+
+Repeated queries can be served from an in-memory cache instead of repeatedly executing the same MongoDB operations. This can reduce database workload and improve response times for frequently repeated queries.
+
+However, caching introduces another source of temporary inconsistency. Cached information may become outdated when the underlying product projection changes.
+
+AJ Motors limits this through bounded cache entries, expiration and invalidation following successful projection updates.
+
+The cache is local to each application instance. If Product View is scaled horizontally, different replicas may temporarily contain different cached results.
+
+A shared distributed cache could improve coordination between replicas, but it would also introduce another infrastructure dependency. Such a solution should therefore be justified by measured performance and consistency requirements.
+
+### Overall assessment of the patterns
+
+| Pattern | Advantages | Disadvantages |
+| --- | --- | --- |
+| Database per service | Independent data ownership and schema evolution | Cross-service consistency and query complexity |
+| CQRS | Independent read and write optimisation | Eventual consistency and duplicated data |
+| Saga | Distributed workflow coordination and compensation | Complex state transitions and recovery |
+| Transactional outbox | Reliable publication of committed changes | Additional processing, storage and possible duplicates |
+| Transactional inbox and idempotence | Safer message redelivery | Duplicate-tracking and retention requirements |
+| Commutative message handling | Reduced sensitivity to selected message-ordering differences | Additional business rules and limited applicability |
+| Immutable information | Traceability and protection against outdated updates | Increased storage and lifecycle-management complexity |
+| Cache-aside | Reduced database workload for repeated queries | Cache invalidation and temporary staleness |
+
+The patterns complement each other rather than solving distributed consistency independently.
+
+The Saga pattern, transactional outbox and idempotent message handling are particularly important because they protect the correctness of distributed business operations.
+
+CQRS and caching primarily provide opportunities for read optimisation and independent scaling. Their performance benefits must therefore be evaluated through measurements rather than assumed from their architectural properties.
+
+The overall assessment is that the patterns are relevant to the distributed architecture of AJ Motors, but their combined complexity would be difficult to justify if the system did not require independent services and databases.
+
 
 ## 6.3. Scalability and autoscaling
 
-Application, messaging and database scaling must be evaluated separately.
+Scalability in a distributed system must be considered separately at the application, messaging and database levels.
 
-Scaling priorities are measured catalogue/query tuning, cache effectiveness, backlog monitoring and safe worker coordination. HPA/KEDA configuration should follow those measurements, rather than serve as a substitute for concurrency design. [11], [12]
+As illustrated in Figure 16, increasing the number of application replicas does not necessarily improve overall system performance if the messaging or database infrastructure remains a bottleneck. Each layer therefore requires an independent scaling strategy.
+
+![Figure 16 — Scalability and bottlenecks](report-figures/potential-bottleneck.png)
+
+*Figure 16. Application scaling and potential messaging and database bottlenecks.*
+
+### Application perspective
+
+The microservice architecture allows individual application components to be scaled according to their workload.
+
+For example, catalogue browsing may generate substantially more requests than customer registration or payment processing. Scaling every service equally would therefore allocate resources inefficiently.
+
+AJ Motors uses Kubernetes to demonstrate application deployment and autoscaling. The Horizontal Pod Autoscaler (HPA) monitors CPU utilisation and adjusts the number of frontend replicas within a configured range. [10], [11]
+
+The local Kubernetes verification demonstrated frontend scaling from one to two ready replicas.
+
+This verifies the configured scaling mechanism, but it does not establish how many concurrent users the complete system can support.
+
+Stateless application components are generally easier to scale horizontally because requests can be distributed between replicas without requiring shared in-memory business state.
+
+Services responsible for inventory reservations, payment transitions and asynchronous message processing require additional considerations.
+
+For example, multiple Products instances may attempt to reserve the same car concurrently. Correctness must therefore depend on database transactions, locking and business-state validation rather than assumptions about sequential request processing.
+
+Similarly, multiple message consumers may process related events concurrently. Idempotence and selected commutative handlers reduce this risk, but they do not prove correctness under every possible execution order.
+
+The current implementation therefore retains bounded worker configurations where broader concurrent processing has not been sufficiently verified.
+
+Another application-level scaling mechanism is the isolated confirmation processor. Kubernetes uses KEDA ScaledJob to start PDF-generation jobs in response to RabbitMQ messages. [12]
+
+Unlike a continuously running application service, each confirmation job performs its assigned task and terminates after processing. Resources can therefore be allocated according to the workload rather than maintaining an idle worker continuously.
+
+The current implementation limits concurrent confirmation jobs to two. Increasing this limit would require further verification of resource consumption, message delivery and duplicate processing.
+
+The application architecture supports independent scaling, but increasing replica counts must not compromise business correctness or exceed the capacity of shared infrastructure.
+
+### Messaging perspective
+
+RabbitMQ provides workload buffering by allowing messages to remain queued when consumers are temporarily unavailable or unable to process incoming messages immediately.
+
+Messaging throughput can be increased by introducing additional consumer instances. However, parallel consumption may affect message ordering and increase concurrent access to business data.
+
+For example, reservation and cancellation messages concerning the same car may be processed by different consumers. The resulting business state must remain valid regardless of which consumer completes first.
+
+Additional consumers may also increase pressure on the owning databases. Scaling message processing without considering database capacity could move the bottleneck rather than remove it.
+
+RabbitMQ itself requires sufficient CPU, memory, disk capacity and network bandwidth. Durable queues and persistent messages improve recovery but introduce additional storage operations.
+
+The current local environment uses a single RabbitMQ instance. Although this demonstrates asynchronous communication and selected recovery mechanisms, it does not establish broker-level high availability.
+
+A production-oriented environment could use a RabbitMQ cluster with replicated quorum queues or an appropriate managed RabbitMQ service.
+
+For message-driven services, CPU utilisation alone may not accurately represent workload. Queue depth, processing rates, message age and outbox backlog may provide more relevant scaling signals.
+
+Consumer autoscaling should therefore consider both the accumulated workload and the capacity of downstream services and databases.
+
+### Database perspective
+
+Separate databases allow the storage requirements of each service to be evaluated independently.
+
+The use of CQRS separates the catalogue read workload from the authoritative PostgreSQL inventory database, allowing the two storage models to be optimised according to their responsibilities.
+
+PostgreSQL scalability can initially be improved through query optimisation, appropriate indexes, connection pooling and increased server resources.
+
+Read replicas could support suitable read-only workloads. However, operations requiring current authoritative information, such as inventory reservation, must account for replication delay and transaction consistency.
+
+MongoDB supports replica sets and sharding. Replica sets could improve availability, while sharding could distribute catalogue data if the workload eventually exceeds the capacity of a single database instance.
+
+However, these mechanisms introduce additional operational complexity and should be justified by measured requirements.
+
+The current local PostgreSQL and MongoDB deployments do not establish database-level high availability. Persistent volumes preserve data across ordinary container restarts but do not protect against every form of infrastructure failure.
+
+Adding application replicas therefore does not remove individual database instances as potential points of failure.
+
+At the current scale of AJ Motors, query optimisation and controlled performance measurements would be more appropriate initial improvements than introducing database sharding.
+
+### Performance measurements and limitations
+
+The catalogue was tested with 10,000 cars, 200 GraphQL queries and 20 concurrent clients, as described in Section 4.8.
+
+The initial measurement produced a p95 response time of 3.782 seconds, exceeding the defined two-second target. A subsequent measurement under quieter workload conditions produced a p95 response time of 1.139 seconds.
+
+| Measurement | p95 response time | Two-second target |
+| --- | --- | --- |
+| Initial performance test | 3.782 seconds | Not achieved |
+| Quieter repeat | 1.139 seconds | Achieved |
+
+Although the second measurement satisfied the performance target, the variation between the results suggests that the system is sensitive to surrounding workload conditions. Further controlled performance testing would be required to identify the specific bottlenecks.
+
+The current measurements demonstrate that the target can be achieved under certain conditions, but they do not establish that it can be maintained consistently under sustained load.
+
+Furthermore, the local Kubernetes environment runs on a single physical host. Increasing the number of pods does not increase the total physical resources available to the system.
+
+The results therefore distinguish between demonstrating an autoscaling mechanism and establishing the actual scalability of the complete system.
+
+Further load testing would be required to determine sustainable throughput, resource bottlenecks and the behaviour of multiple application replicas under realistic workloads.
+
 
 ## 6.4. Possible improvements
 
-The implemented extension covers backend access control, GraphQL consumption, real local AI, Kubernetes, isolated job execution, migrations, distributed observability and service-specific tests. Remaining delivery evidence is tracked separately from local acceptance; the authors must provide authentic collaboration examples and individual reflections.
+Although AJ Motors demonstrates the intended distributed architecture, further improvements are required before the system could be considered production-ready.
 
-Further improvements include measured query/index tuning, longer-running availability observation, stricter broker permissions per producer, broader fault/permutation testing and managed data-store HA. The measured latency target and remaining human/remote evidence are reported honestly; feature completion is not a claim of production readiness.
+The most relevant improvements concern reliability, security, recovery and measured scalability.
+
+### Reliability and failure testing
+
+The current automated tests verify selected service interactions and failure scenarios.
+
+Further testing should investigate more complex combinations of service outages, delayed messages, duplicate messages and concurrent operations.
+
+Particular attention should be given to payment completion, cancellation and inventory reservation occurring close together, since incorrect handling could produce inconsistent business outcomes.
+
+Longer-running recovery tests could also determine whether accumulated outbox messages and RabbitMQ backlogs are processed correctly after extended infrastructure outages.
+
+Strengthening these tests would provide greater confidence in the existing architecture without necessarily introducing additional technologies.
+
+### Database backup and recovery
+
+Separate databases improve ownership but also increase the number of independent data stores that must be maintained and recovered.
+
+A production environment should define backup schedules, retention policies, recovery objectives and automated restore verification for each database.
+
+Restoring individual databases to different points in time could introduce inconsistencies between services. Recovery procedures should therefore account for pending messages, retained outbox entries and distributed business states.
+
+Persistent Docker volumes should not be considered a replacement for a complete backup strategy.
+
+### Security improvements
+
+The current implementation uses Keycloak, JWT validation, role-based access control and ownership checks.
+
+A production deployment would require stronger operational security practices, including managed secrets, credential rotation, trusted TLS certificates and restrictive infrastructure permissions.
+
+RabbitMQ permissions could be further restricted so that each service can publish and consume only the messages required by its responsibilities.
+
+External identity federation should also be fully activated and verified using real external accounts.
+
+Additional security testing should investigate broader access-control scenarios, dependency vulnerabilities and unexpected input combinations.
+
+### Scalability and performance testing
+
+Further performance testing should investigate how the system behaves under increasing numbers of concurrent requests and asynchronous messages.
+
+Relevant measurements include:
+
+- API response times and request throughput.
+- Database query execution times and connection usage.
+- RabbitMQ queue depth and message-processing rates.
+- Outbox backlog and catalogue projection delay.
+- CPU and memory consumption.
+- Reservation behaviour under concurrent requests.
+
+These measurements could identify actual bottlenecks and provide a stronger basis for configuring autoscaling thresholds, database indexes, connection pools and caching.
+
+Performance improvements should be evaluated through controlled comparisons rather than measurements obtained under substantially different workload conditions.
+
+### Infrastructure and high availability
+
+The current development and Kubernetes environments rely on a single physical host.
+
+A production-oriented deployment could distribute application instances across multiple nodes and use replicated or managed database and messaging infrastructure.
+
+Managed PostgreSQL, MongoDB Atlas and managed RabbitMQ are possible alternatives, as discussed in Section 3.3.
+
+These solutions could reduce dependency on individual containers, database instances and physical machines.
+
+However, they would also introduce additional configuration, operational costs and security considerations. Their adoption should therefore be based on availability requirements and measured workload characteristics.
+
+### Contract evolution and deployment
+
+The current REST, GraphQL and asynchronous message contracts provide a foundation for service interoperability.
+
+Automated compatibility checks between previous and current contract versions could reduce the risk of deploying incompatible service changes.
+
+Database migrations should similarly be evaluated for compatibility with application versions that may temporarily coexist during deployment.
+
+More extensive staging verification and controlled rollout strategies could improve deployment reliability without requiring all services to be updated simultaneously.
+
+### Overall improvement priorities
+
+Not all proposed improvements provide equal value at the current stage of the project. The following priorities reflect the importance of business correctness, operational reliability and measured scalability.
+
+| Priority | Improvement | Justification |
+| --- | --- | --- |
+| High | Extended failure and concurrency testing | Protects reservation and payment consistency. |
+| High | Database backup and recovery | Reduces the risk of permanent data loss. |
+| High | Production security configuration | Protects customer data and internal service communication. |
+| Medium | Controlled performance testing | Identifies actual application and infrastructure bottlenecks. |
+| Medium | Automated contract compatibility checks | Supports independent service evolution. |
+| Medium | Replicated infrastructure | Improves availability and infrastructure resilience. |
+| Low | Database sharding | Not currently justified by the measured workload. |
+
+At the current scale of AJ Motors, improving reliability and verifying existing architectural decisions would provide greater value than introducing additional distributed infrastructure.
+
+Further architectural complexity should therefore be justified by measurable requirements rather than introduced solely because the underlying technologies support it.
+
 
 # 7. Reflection
 
-The following lessons follow from source changes and observed tests. They do not replace the authors' personal accounts.
+## 7.1. Designing the distributed system
 
-**Distributed workflow.** Order creation alone could not enforce stock ownership. Explicit reservation ownership, retained early outcomes and deadlines make recovery possible, but ambiguous payment must remain visible for reconciliation rather than release inventory automatically.
+One of the main challenges we encountered when designing AJ Motors was determining appropriate service boundaries.
 
-**Design correction.** Product Synchronizer's shared database access became an authenticated owner API. This improved ownership while adding an HTTP failure boundary that must preserve broker retry identity. Separately, consolidated administration improves usability without removing each tool's authentication or application network boundaries.
+Dividing the application into multiple services was not simply a matter of separating the source code into different directories. Each service needed a clearly defined responsibility, ownership of its data and explicit communication contracts.
 
-**Delivery.** An independent green job is insufficient when required work silently skips. The new pipeline declares expected tracks and checks failures/cancellations/unexpected skips. A local syntax/test pass still differs from a successful remote run and deployment.
+The reservation and payment workflow made this particularly apparent. Creating an order may initially appear to be a straightforward operation, but customer validation, inventory reservation and payment registration belong to different services.
 
-**Database learning.** Public UUIDs are cross-service references, not SQL foreign keys. Read models lag, mutable details are not an event archive, and migrations/rollback need compatibility rather than assuming application rollback restores data.
+We had to consider not only how these services communicate when everything works correctly, but also what happens when an individual operation fails or remains incomplete.
 
-**Next iteration.** Begin with a real REST/GraphQL/identity vertical slice, define owner contracts and failure histories early, and test migrations/security before storing important data. The first latency run missed its target; retain failures alongside improvements rather than selecting only favourable measurements.
+This required explicit intermediate states, compensating operations and recovery mechanisms that would not have been necessary to the same extent in an application using a single database.
 
-**Individual reflection drafts for participant approval.** The following balanced technical perspectives follow the agreed workstream model; they are drafts, not assertions of personal events or completed meetings.
+We also learned that communication failures must be treated as an expected possibility rather than an exceptional situation. Messages may be delayed or duplicated, and services may become temporarily unavailable after another service has already committed a database transaction.
 
-| Participant | Reflection draft |
-| --- | --- |
-| Ahmad | Access control needs independent backend ownership checks. A next iteration should define customer mapping and own-versus-other tests before administrative UI work. |
-| Jeppe | A separate catalogue enables flexible queries but adds lag. AI drafts need bounded facts and human approval; future optimisation should follow reproducible measurements. |
-| Asger | Local transaction success does not finish a purchase. Retained signals, deadlines and manual review make retries/ambiguous payments explicit; define these histories before implementation. |
-| Laith | Reliable delivery needs migration/readiness gates and useful logs, not only containers. Establish restore and outage checks early, and separate local evidence from remote release claims. |
+The most challenging aspect was therefore not implementing the individual microservices, but ensuring that they cooperate correctly under different execution and failure conditions.
 
-The Scrum-inspired retrospective asks whether integration tests and cross-review exposed problems early enough. Dates, attendance, personal examples and actual effort remain for author confirmation; the proposed working model is included in Section 5.
+This changed our understanding of microservice architecture. Although distribution provides flexibility and independent ownership, it does not remove complexity. Instead, a significant part of the complexity moves into the communication and coordination between services.
+
+
+## 7.2. Project management and team collaboration
+
+The distributed architecture made coordination an important part of the development process.
+
+Although development tasks could be divided according to individual microservices, the services remained dependent on shared API contracts, message formats and business-state transitions.
+
+For example, modifying the structure of a product event could affect Products, Product Synchronizer and Product View. A change that appeared local to one service could therefore require changes in several other components.
+
+This made it necessary to maintain a shared understanding of the architecture rather than treating each microservice as a completely independent development task.
+
+The shared Git repository, architecture diagrams, implementation plans and communication contracts provided a common reference for coordinating these dependencies.
+
+Automated tests also provided a mechanism for identifying incompatibilities between components and verifying that individual changes did not introduce selected system-level failures.
+
+An important lesson was that completing the implementation of an individual service does not necessarily mean that the corresponding business functionality is complete. A reservation workflow, for example, must be evaluated across all participating services.
+
+In a future project, we would place greater emphasis on defining shared communication contracts and acceptance criteria before implementing dependent functionality.
+
+We would also organise development tasks around complete business workflows where appropriate, rather than evaluating progress exclusively through the completion of individual microservices.
+
+This would make dependencies more visible and reduce the risk of discovering integration problems late in the development process.
+
+
+## 7.3. Design mistakes and corrections
+
+Several architectural decisions were refined during the development of AJ Motors as our understanding of distributed data ownership, communication and failure recovery improved.
+
+### Direct database access from Product Synchronizer
+
+One of our most significant architectural mistakes was allowing Product Synchronizer to interact directly with the MongoDB catalogue database.
+
+Although this simplified the initial implementation, it violated the database-per-service principle by allowing multiple application components to access the same persistent data. It also introduced coupling between Product Synchronizer and the internal document structure of Product View.
+
+We corrected this by introducing an authenticated internal API in Product View. Product Synchronizer now forwards product events through this interface, while Product View remains responsible for validating and storing its own projection data.
+
+Figure 17 illustrates the architectural change and the resulting database ownership boundary.
+
+![Figure 17 — Architectural design correction](report-figures/architectural-design-correction.png)
+
+*Figure 17. Architectural correction from shared database access to exclusive database ownership through an authenticated internal API.*
+
+Although the correction improved service independence, it introduced an additional HTTP communication boundary requiring authentication, retry handling and error management.
+
+This experience taught us that reducing implementation complexity in the short term can introduce architectural coupling in the long term.
+
+In a future project, we would establish explicit database ownership boundaries before implementing communication between services.
+
+### Distributed state and compensation
+
+Another area requiring refinement was the handling of reservation and payment states.
+
+A successful reservation cannot be treated as a completed purchase because payment may subsequently fail or remain unresolved.
+
+Similarly, releasing a reservation immediately after a timeout may be incorrect if a successful payment has already occurred but its outcome has not yet been received.
+
+We addressed these situations through explicit state transitions, retained cancellation and failure signals, deadlines and payment reconciliation.
+
+The introduction of the `REVIEW_REQUIRED` state allows the system to distinguish an uncertain payment outcome from a confirmed failure.
+
+This taught us that a timeout does not necessarily mean that an operation has failed. It may instead indicate that the outcome is currently unknown.
+
+Distributed workflows must therefore represent uncertainty explicitly and avoid irreversible decisions based solely on missing responses.
+
+### Reliable message delivery
+
+Another important design consideration was the relationship between local database transactions and asynchronous message publication.
+
+Updating a database and publishing a message are separate operations. Treating them as a single reliable operation without additional coordination could leave the system in an inconsistent state.
+
+The transactional outbox addresses this problem by storing outgoing messages together with the corresponding business changes.
+
+The transactional inbox and idempotent business rules address selected duplicate-delivery scenarios.
+
+Through these mechanisms, we learned that reliable messaging requires more than configuring durable RabbitMQ queues. Reliability also depends on how the application coordinates database transactions, message publication, processing and acknowledgement.
+
+### Scalability assumptions
+
+The performance measurements challenged the assumption that an architecture designed for scalability will necessarily provide consistently good performance.
+
+Although CQRS separates catalogue queries from transactional inventory operations, the initial catalogue performance measurement still exceeded the defined response-time target.
+
+Similarly, demonstrating that Kubernetes can increase the number of frontend replicas does not establish that the complete system can sustain a particular workload.
+
+This taught us to distinguish between architectural capabilities and verified system behaviour.
+
+Future scalability decisions should be based on controlled measurements and identified bottlenecks rather than assumptions about the benefits of particular technologies or architectural patterns.
+
+
+## 7.4. What would be done differently next time
+
+In a future distributed systems project, we would place greater emphasis on defining service boundaries, data ownership and communication contracts before implementing individual services.
+
+Although architectural decisions may change during development, establishing clear initial responsibilities would reduce unnecessary coupling and make integration more predictable.
+
+We would also implement a small but complete distributed business workflow earlier in the development process.
+
+For example, an initial vertical slice could include customer validation, product reservation, asynchronous messaging and order-state updates before introducing the remaining functionality.
+
+This would allow important communication and consistency challenges to be identified while the system is still relatively small.
+
+Failure scenarios should also be considered earlier. Instead of initially focusing only on successful operations, we would define expected system behaviour when:
+
+- A dependent service becomes unavailable.
+- A message is delivered more than once.
+- Related messages arrive in an unexpected order.
+- A database transaction fails.
+- A distributed business operation remains incomplete.
+- Multiple users attempt to reserve the same resource.
+
+These scenarios could then be used to establish state-transition rules, transaction boundaries and automated acceptance tests before implementing the complete workflow.
+
+From a project management perspective, we would prioritise smaller development tasks, clearly defined acceptance criteria and frequent integration of dependent services.
+
+Finally, we would establish performance baselines earlier and repeat measurements under controlled conditions throughout development.
+
+This would make it easier to identify when architectural changes improve or reduce performance and provide a stronger basis for scalability decisions.
+
+The overall objective would be to reduce architectural rework by identifying communication, consistency and performance problems before they affect a larger number of components.
+
+
+## 7.5. What was learned about databases in practice
+
+Working with independently owned PostgreSQL databases and a MongoDB read model provided practical experience with database concerns that are less visible in applications using a single relational database.
+
+### Database ownership and distributed transactions
+
+One of the most important lessons was that separating databases is considerably easier than maintaining consistency between them.
+
+PostgreSQL provides local transactional guarantees, but these guarantees do not automatically extend across independently owned databases.
+
+For example, creating an order and reserving a car involve separate transactions in Orders and Products. Even when both databases correctly enforce their own constraints, the complete business operation may remain incomplete.
+
+We learned that consistency in a distributed system must therefore be supported by application-level coordination, explicit business states and recovery mechanisms.
+
+The correction involving Product Synchronizer also demonstrated that database ownership must be treated as an architectural boundary rather than simply a deployment decision.
+
+Allowing another service to access a database directly may simplify implementation, but it reduces the owning service's ability to evolve its internal schema independently.
+
+### Relational and document databases
+
+Using PostgreSQL and MongoDB demonstrated that database technologies should be selected according to application requirements.
+
+PostgreSQL was appropriate for the transactional services because their business logic depends on relational constraints, transaction boundaries and consistent state transitions.
+
+MongoDB was used for the catalogue because product information could be represented as denormalised documents structured around the frontend's query requirements.
+
+However, the performance measurements also demonstrated that using a document database does not automatically guarantee better performance.
+
+Query structure, indexing, document size, available memory and workload characteristics remain important regardless of the database technology.
+
+We learned that the main benefit of polyglot persistence is the ability to select storage models according to specific responsibilities rather than assuming that one database technology is universally superior.
+
+### Concurrency and data integrity
+
+Inventory reservation demonstrated why database-level concurrency control is important.
+
+Checking whether a car is available before updating its status is not sufficient if multiple requests can perform the same check concurrently.
+
+The reservation decision must be protected through appropriate transaction boundaries, locking and business-state validation.
+
+This taught us that application-level validation alone cannot guarantee data integrity under concurrent execution.
+
+Database constraints and transaction mechanisms must complement application business rules, particularly when services are intended to support multiple concurrent instances.
+
+### Database migrations
+
+The use of Flyway demonstrated the importance of treating database schemas as version-controlled components of the application.
+
+Versioned migrations make database changes reproducible across development, testing and deployment environments.
+
+We also learned that application rollback and database rollback are separate operations. Reverting an application version does not automatically reverse database migrations or restore previously modified business data.
+
+Database changes must therefore consider compatibility with existing application versions and appropriate recovery procedures.
+
+This becomes particularly important when multiple application versions may temporarily coexist during deployment.
+
+### Persistence and backup
+
+The use of persistent Docker volumes demonstrated how database data can survive ordinary container restarts.
+
+However, we learned that persistence should not be confused with backup or high availability.
+
+A persistent volume does not independently protect against storage corruption, accidental deletion or physical host failure.
+
+Furthermore, recovering independently owned databases introduces additional challenges because their restored states may not correspond to the same point in a distributed business workflow.
+
+A complete database strategy must therefore consider not only data storage and schema design, but also recovery procedures, pending messages and consistency between services.
+
+
+## 7.6. Overall reflection
+
+The development of AJ Motors changed our understanding of distributed systems from primarily separating application components to ensuring that independently owned services cooperate correctly under different execution and failure conditions. We learned that architectural patterns such as CQRS, Saga and transactional outbox provide valuable solutions, but also introduce complexity that must be justified by actual requirements. Similarly, scalability, reliability and consistency cannot be assumed from the selected technologies alone. They require explicit business rules, appropriate database mechanisms and measurable verification. In future projects, we would place greater emphasis on defining ownership boundaries, implementing complete business workflows early, testing failure scenarios and using empirical measurements to evaluate architectural decisions.
 
 # 8. Conclusion
 
