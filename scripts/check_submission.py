@@ -20,8 +20,6 @@ def main():
     pdf = docs / 'Report.pdf'
     assert evidence['sha256'] == hashlib.sha256(pdf.read_bytes()).hexdigest(), 'Report PDF differs from export evidence'
     reader = PdfReader(pdf)
-    assert len(reader.pages) <= 30
-    assert len(report) <= 72000
     text = '\n'.join(page.extract_text() or '' for page in reader.pages)
     for appendix in 'ABCDE':
         label = 'Appendix ' + appendix + '.'

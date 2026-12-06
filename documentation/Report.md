@@ -448,7 +448,7 @@ Figure 12 separates our application host from independently hosted databases, Ra
 
 | Component | Selected target and trade-off |
 | --- | --- |
-| Applications and releases | AKS is one host option. Deploy GHCR digest-pinned application images, PDF Jobs and Alloy; keep migrations, readiness checks and bounded workers. [16] |
+| Applications and releases | AKS is one host option. Deploy GHCR digest-pinned application images, PDF Jobs and Alloy; keep migrations, readiness checks and bounded workers. [16], [32] |
 | Relational stores | Managed PostgreSQL, e.g. Azure PostgreSQL Flexible Server: four owner databases and restricted roles. The provider operates the server; we retain schema/migration and recovery verification responsibilities. [17] |
 | Catalogue | MongoDB Atlas hosts the MongoDB read model. Configure a TLS URI and test Decimal128, indexes and update semantics with the existing driver before migration. [37] |
 | Messaging | CloudAMQP hosts RabbitMQ. Configure AMQPS, permissions and KEDA trigger credentials; choose a plan supporting the required queue topology and recovery behaviour. [38] |
@@ -464,7 +464,7 @@ Atlas and CloudAMQP service tiers must be checked for replica/queue features, ba
 
 ### Cost, latency and elasticity
 
-Compare application-host costs with each managed service's capacity, storage, retention, backup and traffic charges. Reduced setup effort does not establish a lower total bill. Set a budget ceiling and alerts before provisioning; this report makes no cloud purchase or fixed monthly-price claim. [33]
+Compare application-host costs with each managed service's capacity, storage, retention, backup and traffic charges. Azure Container Apps pricing is one published example to include in that comparison. [18] Reduced setup effort does not establish a lower total bill. Set a budget ceiling and alerts before provisioning; this report makes no cloud purchase or fixed monthly-price claim. [33]
 
 Choose nearby compatible provider regions, measure cross-provider latency and egress, and bound all remote calls. HPA/KEDA scales application compute; provider quotas and stateful-service capacity remain independent constraints. Hosted inference avoids operating a GPU server but requires an explicit data policy and service budget.
 
@@ -1055,27 +1055,6 @@ Adding application replicas therefore does not remove individual database instan
 
 At the current scale of AJ Motors, query optimisation and controlled performance measurements would be more appropriate initial improvements than introducing database sharding.
 
-### Performance measurements and limitations
-
-The catalogue was tested with 10,000 cars, 200 GraphQL queries and 20 concurrent clients, as described in Section 4.8.
-
-The initial measurement produced a p95 response time of 3.782 seconds, exceeding the defined two-second target. A subsequent measurement under quieter workload conditions produced a p95 response time of 1.139 seconds.
-
-| Measurement | p95 response time | Two-second target |
-| --- | --- | --- |
-| Initial performance test | 3.782 seconds | Not achieved |
-| Quieter repeat | 1.139 seconds | Achieved |
-
-Although the second measurement satisfied the performance target, the variation between the results suggests that the system is sensitive to surrounding workload conditions. Further controlled performance testing would be required to identify the specific bottlenecks.
-
-The current measurements demonstrate that the target can be achieved under certain conditions, but they do not establish that it can be maintained consistently under sustained load.
-
-Furthermore, the local Kubernetes environment runs on a single physical host. Increasing the number of pods does not increase the total physical resources available to the system.
-
-The results therefore distinguish between demonstrating an autoscaling mechanism and establishing the actual scalability of the complete system.
-
-Further load testing would be required to determine sustainable throughput, resource bottlenecks and the behaviour of multiple application replicas under realistic workloads.
-
 
 ## 6.4. Possible improvements
 
@@ -1389,9 +1368,21 @@ A complete database strategy must therefore consider not only data storage and s
 
 The development of AJ Motors changed our understanding of distributed systems from primarily separating application components to ensuring that independently owned services cooperate correctly under different execution and failure conditions. We learned that architectural patterns such as CQRS, Saga and transactional outbox provide valuable solutions, but also introduce complexity that must be justified by actual requirements. Similarly, scalability, reliability and consistency cannot be assumed from the selected technologies alone. They require explicit business rules, appropriate database mechanisms and measurable verification. In future projects, we would place greater emphasis on defining ownership boundaries, implementing complete business workflows early, testing failure scenarios and using empirical measurements to evaluate architectural decisions.
 
+\clearpage
+
 # 8. Conclusion
 
-AJ Motors demonstrates five domain APIs, asynchronous commerce, separate data ownership, real REST/GraphQL, local identity/AI and a terminating Kubernetes task. Selected tests establish reservation, compensation, projection and recovery behaviour. Independent deployment requires explicit contracts, retained state and verification. Local results remain distinct from production guarantees, remote release evidence and personal collaboration accounts.
+AJ Motors started with a familiar customer journey: find a car, reserve it and complete an order. The project shows why that journey becomes a systems problem once its steps belong to separate services. Users, Products, Product View, Orders and Payments each expose an API and own their data; the frontend combines a GraphQL catalogue with REST commands to make the workflow tangible. Login and role checks use locally hosted Keycloak and OpenID Connect. Products can also request a bounded description draft from a local AI model, but a person must approve it before it is saved. Payments are recorded manually: the application does not transfer money or integrate Stripe.
+
+The central design lesson is that distributing a workflow means making ownership and failure visible, not simply splitting code into containers. Products remains authoritative for availability and price, while Product View maintains a separate MongoDB catalogue through an authenticated owner API. RabbitMQ carries customer checks, reservations, payment decisions and product snapshots between services. Because there is no shared transaction across those boundaries, the order flow uses local transactions and compensating actions: failed payments release eligible reservations, while uncertain outcomes remain visible for reconciliation rather than silently freeing a car. Transactional outboxes, consumer inboxes, idempotency keys, versioned snapshots and retained state give selected retries and recovery paths a defined basis.
+
+The implementation was exercised in both Docker Compose and a local Kubernetes cluster. The latter demonstrated TLS, network isolation, persistent stores, frontend scaling from one to two replicas and a KEDA-triggered PDF job that terminates after processing. Monitoring, correlated logs and controlled failure checks help explain what happens when dependencies are interrupted. The recorded tests provide concrete evidence for selected behaviours, including competing reservations, payment compensation, projection updates, message recovery and PDF deduplication. They do not prove every possible event ordering, unrestricted worker concurrency or resilience to loss of the cluster host.
+
+That distinction also matters when interpreting performance and readiness. In the 10,000-car, 20-client measurement, the first run's 3.782-second p95 exceeded the two-second target; a quieter repeat measured 1.139 seconds at p95. These runs are useful evidence, but they do not establish consistent target performance or an availability guarantee. The Kubernetes deployment is a single-node simulation, and the proposed Azure and managed-service architecture has not been provisioned. Local CI checks likewise do not prove a successful remote release. Local identity is implemented, while real external-provider federation still depends on configuring and testing an owned OAuth application. Historical collaboration examples and individual reflections also require confirmation from the authors.
+
+The next step is therefore not to describe the system as production-ready, but to close these evidence gaps deliberately: repeat performance tests under controlled load, broaden failure and concurrency scenarios, verify remote CI and a staging deployment, and test recovery against the intended managed services. AJ Motors already provides a working basis for that work: its service boundaries, explicit contracts and observable recovery paths make both the system's capabilities and its remaining risks easier to inspect. Its strongest result is not a claim that distribution has removed complexity, but a demonstration of how that complexity can be made explicit, testable and open to further improvement.
+
+\clearpage
 
 # 9. References
 
@@ -1439,22 +1430,28 @@ Numbered citations identify technical sources; all project explanations are incl
 40. Grafana Labs, [*Send data to Grafana Cloud*](https://grafana.com/docs/grafana-cloud/send-data/).
 41. Ollama, [*Cloud API authentication*](https://docs.ollama.com/api/authentication).
 
+\clearpage
+
 # 10. Appendix
 
 The following appendices are included in this PDF. They map the assignment requirements to report sections and provide installation, verification, evidence boundaries and external-login procedures.
 
 ## Appendix A. Mandatory Assignment 1 coverage
 
+The following table maps the supplied Assignment 1 requirements to this report. [1]
+
 | Required topic | Delivered report coverage |
 | --- | --- |
 | Idea, functional/non-functional requirements, stack | 1.1–1.3: acceptance criteria, rationale and limits |
 | Architecture, frontend REST/GraphQL and channels | 2.1–2.3: Figure 1, API figures, message envelope and event table |
-| Patterns, ownership and responsibilities | 2.2–2.4; 5.2: implemented mechanisms and named proposed owners |
+| Patterns, ownership and responsibilities | 2.2–2.4: implemented mechanisms and ownership; 5.2: proposed working model |
 | Cloud investigation, CI/CD, testing and monitoring | 3.2–3.3; 4: selected cloud target and verification boundaries |
 | Management, documentation and versioning | 5: actual evidence separated from proposed practice |
 | Public repository and presentation | The system and workflow are described in Sections 2–4; a separate presentation is outside this PDF and is not claimed as included evidence |
 
 ## Appendix B. Mandatory Assignment 2 coverage
+
+The following table maps the supplied Assignment 2 requirements to this report. [2]
 
 | Required topic | Delivered evidence and report coverage |
 | --- | --- |
@@ -1476,7 +1473,7 @@ The following appendices are included in this PDF. They map the assignment requi
 | Compose, Kubernetes, monitoring, migrations and scaling | 3.1–3.2; local evidence, single-node HA limitation |
 | Unit, API/queue/database integration and backend cooperation | 4: CI selection and strict failure gates; GitHub run evidence remains separate |
 | Standard interfaces and per-service documentation | 2.2–2.3: service descriptions, API figures, envelope and event table; 5.4: documentation strategy |
-| Contribution history and personal reflection | 5; 7: proposed allocation and reflection drafts; verified individual contribution evidence remains pending |
+| Contribution history and personal reflection | 5; 7: working-method description and reflection drafts; verified individual contribution evidence remains pending |
 
 ## Appendix D. Installation and verification
 

@@ -1,0 +1,17 @@
+type Book {
+    id: ID!
+    title: String!
+    author: String!
+}
+
+type Query {
+    books: [Book!]!
+    book(id: ID!): Book
+}
+
+type Mutation {
+    login(username: String!, password: String!): String!
+    logout: Boolean!
+    createBook(title: String!, author: String!): Book!
+    deleteBook(id: ID!): Boolean!
+}
