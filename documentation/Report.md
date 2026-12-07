@@ -793,10 +793,6 @@ The overall strategy supports maintainability, knowledge sharing and collaborati
 
 ## 6.1. Advantages and challenges of distributed systems
 
-```{=latex}
-\clearpage
-```
-
 ### Application perspective
 
 One of the main advantages of the distributed architecture in AJ Motors is the separation of business responsibilities. Users manages customer information, Products manages vehicle inventory, Orders manages reservations, and Payments manages payment registration. Each service is responsible for its own business logic and data.
@@ -989,6 +985,10 @@ As illustrated in Figure 16, increasing the number of application replicas does 
 ![Figure 16 — Scalability and bottlenecks](report-figures/potential-bottleneck.png)
 
 *Figure 16. Application scaling and potential messaging and database bottlenecks.*
+
+```{=latex}
+\clearpage
+```
 
 ### Application perspective
 
