@@ -6,7 +6,19 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+// Mockito creates non-null mocks, but its generic factory has no null metadata.
+@SuppressWarnings("null")
 class CatalogueGraphqlTest {
+    @Test void forwardsTypedFilterAndExplicitNullPagination() {
+        MongoStore store=mock(MongoStore.class);
+        when(store.search(Map.of("brand","Volvo"),null,null))
+            .thenReturn(Map.of("items",List.of(),"total",0,"hasMore",false));
+        var result=CatalogueGraphql.engine(store)
+            .execute("{products(filter:{brand:\"Volvo\"},offset:null,limit:null){total}}");
+        assertTrue(result.getErrors().isEmpty());
+        verify(store).search(Map.of("brand","Volvo"),null,null);
+    }
+
     @Test void resolvesTypedFieldsAndForwardsPaginationToOwner() {
         // Given
         MongoStore store=mock(MongoStore.class);

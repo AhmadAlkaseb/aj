@@ -6,13 +6,16 @@ import graphql.schema.DataFetchingEnvironment;
 import org.springframework.graphql.execution.DataFetcherExceptionResolverAdapter;
 import org.springframework.graphql.execution.ErrorType;
 import org.springframework.stereotype.Component;
+import org.springframework.lang.NonNull;
+import org.springframework.lang.Nullable;
 
 import java.util.Map;
 
 @Component
 public class GraphQLExceptionResolver extends DataFetcherExceptionResolverAdapter {
     @Override
-    protected GraphQLError resolveToSingleError(Throwable exception, DataFetchingEnvironment environment) {
+    @Nullable
+    protected GraphQLError resolveToSingleError(@NonNull Throwable exception, @NonNull DataFetchingEnvironment environment) {
         if (exception instanceof ResourceNotFoundException) {
             return error(exception, environment, ErrorType.NOT_FOUND, "NOT_FOUND");
         }

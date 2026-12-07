@@ -9,7 +9,6 @@ import com.example.libraryapi.repository.BookRepository;
 import com.example.libraryapi.repository.PublisherRepository;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
 
 @Service
 public class BookService {

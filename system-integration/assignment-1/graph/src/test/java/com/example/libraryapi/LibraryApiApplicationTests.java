@@ -3,6 +3,7 @@ package com.example.libraryapi;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import static java.util.Objects.requireNonNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -40,8 +41,8 @@ class LibraryApiApplicationTests {
     }
 
     private org.springframework.test.web.servlet.ResultActions query(String query) throws Exception {
-        return mockMvc.perform(post("/graphql").contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(java.util.Map.of("query", query))))
+        return mockMvc.perform(post("/graphql").contentType(requireNonNull(MediaType.APPLICATION_JSON))
+                .content(requireNonNull(objectMapper.writeValueAsString(java.util.Map.of("query", query)))))
                 .andExpect(status().isOk());
     }
 
@@ -83,7 +84,7 @@ class LibraryApiApplicationTests {
     @Test
     void shouldCreateAuthorPublisherAndBookAndListThem() throws Exception {
         String publisherResponse = mockMvc.perform(post("/graphql")
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(requireNonNull(MediaType.APPLICATION_JSON))
                         .content("{\"query\":\"mutation { createPublisher(name: \\\"Acme Press\\\") { id name } }\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.createPublisher.name").value("Acme Press"))
@@ -95,7 +96,7 @@ class LibraryApiApplicationTests {
         Integer publisherId = publisherRoot.path("data").path("createPublisher").path("id").asInt();
 
         String authorResponse = mockMvc.perform(post("/graphql")
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(requireNonNull(MediaType.APPLICATION_JSON))
                         .content("{\"query\":\"mutation { createAuthor(name: \\\"Jane\\\", surname: \\\"Austen\\\") { id name surname } }\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.createAuthor.name").value("Jane"))
@@ -107,13 +108,13 @@ class LibraryApiApplicationTests {
         Integer authorId = authorRoot.path("data").path("createAuthor").path("id").asInt();
 
         mockMvc.perform(post("/graphql")
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(requireNonNull(MediaType.APPLICATION_JSON))
                         .content("{\"query\":\"mutation { createBook(title: \\\"Pride and Prejudice\\\", authorId: " + authorId + ", publishingYear: 1813, publishingCompanyId: " + publisherId + ") { id title authorId publishingYear publishingCompanyId } }\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.createBook.title").value("Pride and Prejudice"));
 
         mockMvc.perform(post("/graphql")
-                        .contentType(MediaType.APPLICATION_JSON)
+                        .contentType(requireNonNull(MediaType.APPLICATION_JSON))
                         .content("{\"query\":\"{ bookById(id: 1) { id title authorId publishingYear publishingCompanyId } authors { id name surname } publishers { id name } }\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.bookById.title").value("Pride and Prejudice"))

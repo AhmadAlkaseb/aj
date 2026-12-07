@@ -2,12 +2,12 @@ package com.example.libraryapi.repository;
 
 import java.sql.PreparedStatement;
 import java.sql.Statement;
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.lang.NonNull;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
 
@@ -16,6 +16,7 @@ import com.example.libraryapi.model.Book;
 @Repository
 public class BookRepository {
 
+    @NonNull
     private static final RowMapper<Book> ROW_MAPPER = (rs, rowNum) -> {
         Book entity = new Book(rs.getString("cTitle"), rs.getInt("nAuthorID"), rs.getInt("nPublishingYear"), rs.getInt("nPublishingCompanyID"));
         entity.setId(rs.getInt("nBookID"));

@@ -67,7 +67,7 @@
                                         ${project.basedir}/src/main/resources/xml-schema-definition/library.wsdl
                                     </wsdl>
                                     <extraargs>
-                                        <extraarg>-client</extraarg>
+                                        <!-- Generate the API/proxy types, without an unused example CLI client. -->
                                         <extraarg>-validate</extraarg>
                                     </extraargs>
                                 </wsdlOption>

@@ -4,7 +4,6 @@ import com.aj.productview.entity.Product;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
-import org.bson.Document;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -16,6 +15,8 @@ public class ProductDao {
 
     private final MongoCollection<Product> collection;
 
+    // The driver's annotated element type is safe to use as our Product collection.
+    @SuppressWarnings("null")
     public ProductDao(MongoDatabase database) {
         this.collection = database.getCollection("products", Product.class);
     }

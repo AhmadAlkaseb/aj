@@ -2,7 +2,7 @@ package com.aj.common;
 
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.jwk.source.RemoteJWKSet;
+import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.JWSVerificationKeySelector;
 import com.nimbusds.jose.proc.SecurityContext;
@@ -27,8 +27,13 @@ public class AccessTokenVerifier {
 
     private static JWKSource<SecurityContext> remoteKeys(String jwksUrl) {
         try {
-            return new RemoteJWKSet<SecurityContext>(URI.create(jwksUrl).toURL(),
-                new DefaultResourceRetriever(2000, 2000, 65536));
+            return JWKSourceBuilder.<SecurityContext>create(URI.create(jwksUrl).toURL(),
+                new DefaultResourceRetriever(2000, 2000, 65536))
+                .cache(15 * 60_000L, 2000)
+                .refreshAheadCache(false)
+                .rateLimited(false)
+                .retrying(false)
+                .build();
         } catch (Exception e) { throw new IllegalArgumentException("Invalid OIDC configuration", e); }
     }
 

@@ -1,6 +1,5 @@
 package com.aj.common;
 
-import io.javalin.Javalin;
 import io.javalin.http.*;
 import io.javalin.router.JavalinDefaultRoutingApi;
 import com.nimbusds.jwt.JWTClaimsSet;

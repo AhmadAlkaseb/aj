@@ -21,7 +21,8 @@ class MongoStoreCacheTest {
     private final AtomicLong clock=new AtomicLong();
     private final String guid=UUID.randomUUID().toString();
 
-    @BeforeEach @SuppressWarnings("unchecked") void setup() {
+    // Mockito's generic mock factory lacks null annotations; every mock is non-null.
+    @BeforeEach @SuppressWarnings({"unchecked", "null"}) void setup() {
         MongoClient client=mock(MongoClient.class);MongoDatabase db=mock(MongoDatabase.class);
         products=mock(MongoCollection.class);found=mock(FindIterable.class);
         when(client.getDatabase(anyString())).thenReturn(db);when(db.getCollection("products")).thenReturn(products);

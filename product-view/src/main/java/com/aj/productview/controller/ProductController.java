@@ -15,6 +15,8 @@ public class ProductController {
         this.productDao = productDao;
     }
 
+    // Javalin validates bodyAsClass or throws; its generic return lacks null metadata.
+    @SuppressWarnings("null")
     public void registerRoutes(JavalinDefaultRoutingApi app) {
         app.get("/api/products", ctx -> {
             List<Product> products = productDao.findAll();

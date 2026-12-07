@@ -19,13 +19,14 @@ public final class CatalogueGraphql {
             if(resource==null) throw new IllegalStateException("Missing schema");
             var registry=new SchemaParser().parse(new String(resource.readAllBytes(),StandardCharsets.UTF_8));
             var wiring=RuntimeWiring.newRuntimeWiring().type("Query", type -> type
-                .dataFetcher("products",e -> store.search(e.getArgument("filter"),e.getArgument("offset"),e.getArgument("limit")))
+                .dataFetcher("products",e -> store.search(e.<Map<String,Object>>getArgument("filter"),e.<Integer>getArgument("offset"),e.<Integer>getArgument("limit")))
                 .dataFetcher("product",e -> store.get(Api.guid((String)e.getArgument("guid"))))).build();
             return GraphQL.newGraphQL(new SchemaGenerator().makeExecutableSchema(registry,wiring))
-                .instrumentation(new ChainedInstrumentation(List.of(new MaxQueryDepthInstrumentation(6),new MaxQueryComplexityInstrumentation(200)))).build();
+                .instrumentation(new ChainedInstrumentation(new MaxQueryDepthInstrumentation(6),new MaxQueryComplexityInstrumentation(200))).build();
         } catch(java.io.IOException ex) { throw new IllegalStateException(ex); }
     }
-    @SuppressWarnings("unchecked")
+    // Jackson's generic conversion API has no null annotations for the editor.
+    @SuppressWarnings({"unchecked", "null"})
     public static void register(JavalinDefaultRoutingApi app,MongoStore store) {
         GraphQL engine=engine(store);
         app.post("/api/v1/graphql",ctx -> {

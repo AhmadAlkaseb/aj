@@ -18,6 +18,15 @@
         <protobuf.version>3.25.8</protobuf.version>
     </properties>
 
+    <profiles>
+        <!-- m2e can skip the OS extension during import; native Maven detects the same value. -->
+        <profile>
+            <id>windows-x86-64-codegen</id>
+            <activation><os><family>Windows</family><arch>amd64</arch></os></activation>
+            <properties><os.detected.classifier>windows-x86_64</os.detected.classifier></properties>
+        </profile>
+    </profiles>
+
     <dependencies>
         <dependency>
             <groupId>io.grpc</groupId>

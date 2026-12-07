@@ -116,12 +116,13 @@ class CatalogueCacheTest {
         // When
         Map<String,Object> result=cache.get("a",() -> Map.of("items",List.of(car)));
         equipment.add("changed");car.put("price",0);
-        Map<?,?> saved=(Map<?,?>)((List<?>)result.get("items")).get(0);
+        Map<?,?> saved=Objects.requireNonNull((Map<?,?>)((List<?>)result.get("items")).get(0));
+        List<?> savedEquipment=Objects.requireNonNull((List<?>)saved.get("equipment"));
 
         // Then
         assertEquals(List.of("ABS"),saved.get("equipment"));assertEquals(new BigDecimal("123.45"),saved.get("price"));
         assertThrows(UnsupportedOperationException.class,() -> result.put("items",List.of()));
         assertThrows(UnsupportedOperationException.class,() -> saved.clear());
-        assertThrows(UnsupportedOperationException.class,() -> ((List<?>)saved.get("equipment")).clear());
+        assertThrows(UnsupportedOperationException.class,() -> savedEquipment.clear());
     }
 }

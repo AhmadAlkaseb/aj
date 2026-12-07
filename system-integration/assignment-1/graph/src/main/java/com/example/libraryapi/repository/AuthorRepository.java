@@ -8,6 +8,7 @@ import java.util.Optional;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.lang.NonNull;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
 
@@ -16,6 +17,7 @@ import com.example.libraryapi.model.Author;
 @Repository
 public class AuthorRepository {
 
+    @NonNull
     private static final RowMapper<Author> ROW_MAPPER = (rs, rowNum) -> {
         Author entity = new Author(rs.getString("cName"), rs.getString("cSurname"));
         entity.setId(rs.getInt("nAuthorID"));

@@ -1,6 +1,5 @@
 package com.aj.common;
 
-import io.javalin.Javalin;
 import io.javalin.router.JavalinDefaultRoutingApi;
 import java.time.Instant;
 import java.util.*;

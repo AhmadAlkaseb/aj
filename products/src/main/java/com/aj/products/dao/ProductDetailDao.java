@@ -1,6 +1,5 @@
 package com.aj.products.dao;
 
-import com.aj.products.entity.Product;
 import com.aj.products.entity.ProductDetail;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;

@@ -1,5 +1,8 @@
 {
     "java.configuration.updateBuildConfiguration": "automatic",
     "python.terminal.useEnvFile": true,
-    "java.compile.nullAnalysis.mode": "automatic"
+    "java.compile.nullAnalysis.mode": "automatic",
+    "java.diagnostic.filter": [
+        "**/system-integration/assignment-1/grpc/target/generated-sources/protobuf/**/*.java"
+    ]
 }

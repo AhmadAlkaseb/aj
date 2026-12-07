@@ -1,7 +1,7 @@
 {
   "engine": "Pandoc + Tectonic (LaTeX)",
   "pages": 48,
-  "sourceCharactersIncludingWhitespace": 127526,
+  "sourceCharactersIncludingWhitespace": 127502,
   "coverNumbered": false,
   "firstPrintedPage": 1,
   "toc": {
@@ -139,7 +139,7 @@
     "\\numberline {16}{\\ignorespaces Scalability and bottlenecks}": 34,
     "\\numberline {17}{\\ignorespaces Architectural design correction}": 39
   },
-  "sha256": "2e3484130c303dd603be5d7954162395f49034ca934ac898ce900aa5c665d977",
-  "sourceSha256": "b98874173f73e4ff20d60be859621bc53355ad010334f7801988fef1cee617e1",
+  "sha256": "a2169e602d3cfcccb7f694e35216b2babb797a1e5ec431d974e46da7642139e3",
+  "sourceSha256": "bcb3f11b063a01722ebe57413928ece25446594e4b441fbd3916844cb3652fa4",
   "styleSha256": "3e246453b1edc5d2ade52400d82b12b462ac67bf5d4c44725eb94c1045dd8da8"
 }
