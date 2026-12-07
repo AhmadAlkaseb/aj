@@ -75,7 +75,7 @@ def render_assets(source,out):
             if target=='report-figures/api-responses-user-1.pdf':
                 second=assets/'api-responses-user-2.pdf';shutil.copy2(ROOT/'documentation/report-figures/api-responses-user-2.pdf',second)
                 return '\n'+r'\clearpage\begin{landscape}\begin{figure}[H]\centering'+'\n'+r'\includegraphics[width=250mm,height=165mm,keepaspectratio]{\detokenize{'+destination.relative_to(out).as_posix()+'}}\n'+r'\caption{API response overview}'+'\n'+r'\end{figure}\end{landscape}\clearpage\begin{landscape}'+'\n'+r'\centering\includegraphics[width=250mm,height=165mm,keepaspectratio]{\detokenize{'+second.relative_to(out).as_posix()+'}}\n'+r'\par\medskip Figure \thefigure\ (continued): Orders and Payments responses'+'\n'+r'\end{landscape}\clearpage'+'\n'
-            return figure(destination,caption,'0.72' if target in {'report-figures/architecture-user.pdf','report-figures/docker-compose-network.pdf'} else '0.48')
+            return figure(destination,caption,'0.72' if target in {'report-figures/architecture-user.pdf','report-figures/docker-compose-network.pdf','report-figures/message-delivery.pdf'} else '0.48')
         def figure(path,caption,height='0.48'):
             caption=re.sub(r'^Figure\s+\d+\s*[—–.-]\s*','',caption)
             return '\n'+r'\begin{figure}[H]'+'\n'+r'\centering'+'\n'+r'\includegraphics[width=\linewidth,height='+height+r'\textheight,keepaspectratio]{\detokenize{'+path.relative_to(out).as_posix()+'}}\n'+r'\caption{'+tex_escape(caption)+'}\n'+r'\end{figure}'+'\n'
@@ -109,8 +109,7 @@ def main():
     cover=run(['pandoc','-f','markdown+gfm_auto_identifiers','-t','latex'],input=cover.encode('utf-8'),stdout=subprocess.PIPE).stdout.decode('utf-8')
     cover=r'\hypersetup{pageanchor=false}'+'\n'+r'\begin{titlepage}'+'\n'+r'\thispagestyle{empty}'+'\n'+r'\centering'+'\n'+r'\vspace*{8mm}'+'\n'+cover+'\n'+r'\end{titlepage}'+'\n'+r'\pagenumbering{arabic}'+'\n'+r'\hypersetup{pageanchor=true}'+'\n'
     body=source[split:]
-    body=re.sub(r'## List of figures\n.*?(?=## List of appendices)',lambda _:r'\listoffigures'+'\n\n',body,flags=re.S)
-    body=body.replace('## List of appendices',r'\section*{List of appendices}')
+    body=re.sub(r'## List of figures\n.*?(?=## Table of contents)',lambda _:r'\listoffigures'+'\n\n',body,flags=re.S)
     body=re.sub(r'## Table of contents\n.*?(?=\n# 1\.)',lambda _:r'\clearpage'+'\n'+r'\tableofcontents'+'\n'+r'\clearpage'+'\n',body,flags=re.S)
     prepared=out/'report.md';prepared.write_text(cover+'\n'+body,encoding='utf-8')
     tex=out/'Report.tex'

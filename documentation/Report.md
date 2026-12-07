@@ -44,9 +44,9 @@ urlcolor: blue
 | Figure | Description | Location |
 | --- | --- | --- |
 | 1 | System architecture | Section 2.1 |
-| 2 | Databases and ownership references | Section 2.2 |
-| 3 | API endpoints and request contracts | Section 2.3 |
-| 4 | API response contracts | Section 2.3 |
+| 2 | Database ownership overview | Section 2.2 |
+| 3 | API request overview | Section 2.3 |
+| 4 | API response overview | Section 2.3 |
 | 5 | Reservation and payment saga | Section 2.4.5 |
 | 6 | Reliable message delivery | Section 2.4.7 |
 | 7 | Docker Compose system architecture | Section 3.1 |
@@ -56,15 +56,10 @@ urlcolor: blue
 | 11 | Observability and message visibility | Section 3.2.3 |
 | 12 | External hosting and managed services | Section 3.3 |
 | 13 | Verification boundaries | Section 4.1 |
-
-## List of appendices
-
-- Appendix A: Mandatory Assignment 1 coverage.
-- Appendix B: Mandatory Assignment 2 coverage.
-- Appendix C: Final-project requirement assessment.
-- Appendix D: Installation and verification procedure.
-- Appendix E: Evidence and delivery boundaries.
-- Appendix F: External identity activation and verification.
+| 14 | Monolithic vs. distributed architecture | Section 6.1 |
+| 15 | Eventual consistency in CQRS | Section 6.2 |
+| 16 | Scalability and bottlenecks | Section 6.3 |
+| 17 | Architectural design correction | Section 7.3 |
 
 ## Table of contents
 
@@ -150,6 +145,10 @@ Targets are not guarantees: containers alone prove neither scalability nor avail
 | Operations/models | Prometheus, Alloy, Loki and Grafana; editable PlantUML/Mermaid/SVG figures and native administration GUIs. |
 
 Choices support the course's distributed-systems goals. Their trade-offs and actual evidence, including bounded concurrency and a single-node environment, are discussed below.
+
+```{=latex}
+\clearpage
+```
 
 # 2. System architecture
 
@@ -331,11 +330,13 @@ SQL consumers commit the business handler and inbox insertion together. The ackn
 
 Persistent messages, durable queues, publisher confirms and consumer acknowledgements serve different points in delivery. A consumer acknowledgement is issued after processing; a publisher confirm alone does not prove that business processing completed. These mechanisms support recovery but do not establish exactly-once execution. [7]
 
-![Figure 6 — Reliable message delivery](report-figures/message-delivery.svg)
+![Figure 6 — Reliable message delivery](report-figures/message-delivery.pdf)
 
-*Figure 6. Distinct persistence and acknowledgement boundaries. The consumer commits its local state and inbox before acknowledging; the publisher removes the outbox record after broker confirmation.*
+*Figure 6. Concrete reservation example: Products reserves car C8 for order O17 and sends quantityreserved event E42 to Orders. C8, O17 and E42 are illustrative short identifiers. The numbered steps show the normal flow; the lower panel explains recovery after a failure.*
 
-Figure 6 also explains the operational states: outbox entries are waiting to be sent, Ready messages are waiting in RabbitMQ, and Unacked messages have been delivered but not yet acknowledged. A fast transition may fall between metric scrapes; correlated logs retain the observed publish/process/acknowledge events.
+In Figure 6, Products commits the reservation and E42 together, so a broker outage leaves a message available for retry. A publisher confirmation means RabbitMQ accepted the publication; it does not mean Orders has processed it. Orders commits O17's RESERVED status and its inbox entry for E42 together before acknowledging. If Orders crashes after that commit but before the acknowledgement, a redelivery finds E42 already processed and skips the business update. A lost publisher confirmation or a crash before outbox removal can also cause E42 to be published again with the same eventId. This is at-least-once delivery with duplicate-safe processing, rather than a guarantee of exactly-once delivery.
+
+The operational states follow the same example: E42 in the outbox is waiting to be sent, Ready means queued in RabbitMQ, and Unacked means delivered but not yet acknowledged. Publisher confirmation and consumer delivery can overlap; steps 3 and 4 are not a cross-service transaction. A fast transition may fall between metric scrapes; correlated logs retain the observed publish/process/acknowledge events.
 
 \clearpage
 

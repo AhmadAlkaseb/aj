@@ -167,30 +167,10 @@ def kubernetes():
 
 
 def delivery():
-    f = Figure('message-delivery', 'Reliable message delivery',
-        'One eventId across retries | one correlationId across the business flow', 448)
-    columns = [(40, 'OWNER DATABASE', GREEN), (330, 'PUBLISHER', BLUE), (620, 'RABBITMQ', AMBER), (910, 'CONSUMER', BLUE)]
-    for x, title, color in columns:
-        f.rect(x, 105, 250, 58, '#f5f8fc', color)
-        f.text(x + 125, 141, title, size=19, color=color, weight='700', anchor='middle')
-        f.parts.append(f'<line x1="{x+125}" y1="168" x2="{x+125}" y2="369" stroke="#cbd5e1" stroke-dasharray="5 5"/>')
-    f.text(184, 194, '1  State + outbox commit', size=19, color=GREEN)
-    f.arrow([(165, 213), (455, 213)], GREEN)
-    f.text(485, 198, '2  Publish persistent event', size=19)
-    f.arrow([(455, 230), (745, 230)], AMBER, True)
-    f.text(490, 265, '3  Broker confirms receipt', size=19, color=AMBER)
-    f.arrow([(745, 277), (455, 277)], AMBER, True)
-    f.text(182, 313, '4  Commit outbox removal', size=19, color=GREEN)
-    f.arrow([(455, 324), (165, 324)], GREEN)
-    f.text(765, 198, '5  Ready → delivery', size=19)
-    f.arrow([(745, 230), (1035, 230)], AMBER, True)
-    f.text(1051, 268, '6  Commit', size=18)
-    f.text(1051, 292, 'inbox + state', size=18)
-    f.text(800, 339, '7  Consumer ACK', size=19)
-    f.arrow([(1035, 352), (745, 352)], AMBER, True)
-    f.rect(20, 386, 1160, 47, '#f4f0fa', '#d7cce8')
-    f.text(40, 416, 'Outbox = waiting to send | Ready = queued | Unacked = processing | Loki = correlated delivery history', size=20)
-    f.save()
+    # Figure 6 is authored in draw.io; keep its editable source and exports together.
+    from render_delivery_drawio import main as render_delivery, export_formats
+    render_delivery()
+    export_formats()
 
 
 def observability():

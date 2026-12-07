@@ -1,0 +1,131 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram id="reliable-reservation" name="Figure 6 — Reliable reservation">
+    <mxGraphModel page="0" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="eyebrow" value="FIGURE 6  /  RELIABLE MESSAGE DELIVERY" style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=19;fontColor=#64748b;" vertex="1" parent="1">
+          <mxGeometry x="30" y="10" width="1380" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="title" value="&lt;b&gt;How a car reservation reaches Orders&lt;/b&gt;" style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=39;fontColor=#172b4d;" vertex="1" parent="1">
+          <mxGeometry x="30" y="50" width="1380" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="example" value="Example: car C8 → order O17     |     quantityreserved event E42     |     Short IDs are illustrative" style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=23;fontColor=#172b4d;" vertex="1" parent="1">
+          <mxGeometry x="30" y="115" width="1380" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="products" value="" style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;rounded=1;arcSize=5;container=1;pointerEvents=0;fillColor=#edf5ff;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="30" y="178" width="420" height="630" as="geometry" />
+        </mxCell>
+        <mxCell id="products-title" value="PRODUCTS" style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=27;fontColor=#2563a6;" vertex="1" parent="products">
+          <mxGeometry x="24" y="16" width="372" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="products-detail" value="Owns the car reservation + outbox" style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=20;fontColor=#475569;" vertex="1" parent="products">
+          <mxGeometry x="24" y="57" width="372" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="rabbit" value="" style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;rounded=1;arcSize=5;container=1;pointerEvents=0;fillColor=#fff7e6;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="510" y="178" width="390" height="630" as="geometry" />
+        </mxCell>
+        <mxCell id="rabbit-title" value="RABBITMQ" style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=27;fontColor=#9c6720;" vertex="1" parent="rabbit">
+          <mxGeometry x="24" y="16" width="342" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="rabbit-detail" value="Holds messages until acknowledged" style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=20;fontColor=#475569;" vertex="1" parent="rabbit">
+          <mxGeometry x="24" y="57" width="342" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="orders" value="" style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;rounded=1;arcSize=5;container=1;pointerEvents=0;fillColor=#edf8f3;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="960" y="178" width="450" height="630" as="geometry" />
+        </mxCell>
+        <mxCell id="orders-title" value="ORDERS" style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=27;fontColor=#187a69;" vertex="1" parent="orders">
+          <mxGeometry x="24" y="16" width="402" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="orders-detail" value="Owns order status + inbox" style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=20;fontColor=#475569;" vertex="1" parent="orders">
+          <mxGeometry x="24" y="57" width="402" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="save-reservation" value="&lt;b&gt;1  Reserve C8 for O17&lt;/b&gt;&lt;br&gt;ONE SQL transaction:&lt;br&gt;save reservation + outbox E42" style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;rounded=1;arcSize=8;fillColor=#ffffff;strokeColor=#2563a6;strokeWidth=1.5;align=left;verticalAlign=middle;spacing=16;" vertex="1" parent="products">
+          <mxGeometry x="24" y="111" width="372" height="102" as="geometry" />
+        </mxCell>
+        <mxCell id="publish" value="&lt;b&gt;2  Publish stored event E42&lt;/b&gt;&lt;br&gt;quantityreserved → RabbitMQ&lt;br&gt;Keep outbox E42 until confirmed." style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;rounded=1;arcSize=8;fillColor=#ffffff;strokeColor=#2563a6;strokeWidth=1.5;align=left;verticalAlign=middle;spacing=16;" vertex="1" parent="products">
+          <mxGeometry x="24" y="257" width="372" height="102" as="geometry" />
+        </mxCell>
+        <mxCell id="queued" value="&lt;b&gt;Persistent event E42&lt;/b&gt;&lt;br&gt;Ready = queued for Orders" style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;rounded=1;arcSize=8;fillColor=#ffffff;strokeColor=#9c6720;strokeWidth=1.5;align=left;verticalAlign=middle;spacing=16;" vertex="1" parent="rabbit">
+          <mxGeometry x="24" y="257" width="342" height="102" as="geometry" />
+        </mxCell>
+        <mxCell id="delivered" value="&lt;b&gt;4  Receive event E42&lt;/b&gt;&lt;br&gt;Car C8 is reserved for O17.&lt;br&gt;Unacked = delivered, no ACK yet." style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;rounded=1;arcSize=8;fillColor=#ffffff;strokeColor=#187a69;strokeWidth=1.5;align=left;verticalAlign=middle;spacing=16;" vertex="1" parent="orders">
+          <mxGeometry x="24" y="257" width="402" height="102" as="geometry" />
+        </mxCell>
+        <mxCell id="confirmed" value="&lt;b&gt;Broker confirms receipt&lt;/b&gt;&lt;br&gt;Publication accepted.&lt;br&gt;This is NOT an Orders ACK." style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;rounded=1;arcSize=8;fillColor=#ffffff;strokeColor=#9c6720;strokeWidth=1.5;align=left;verticalAlign=middle;spacing=16;" vertex="1" parent="rabbit">
+          <mxGeometry x="24" y="407" width="342" height="102" as="geometry" />
+        </mxCell>
+        <mxCell id="remove-outbox" value="&lt;b&gt;3  Remove outbox E42&lt;/b&gt;&lt;br&gt;Only after broker confirmation.&lt;br&gt;Products has finished sending." style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;rounded=1;arcSize=8;fillColor=#ffffff;strokeColor=#2563a6;strokeWidth=1.5;align=left;verticalAlign=middle;spacing=16;" vertex="1" parent="products">
+          <mxGeometry x="24" y="407" width="372" height="102" as="geometry" />
+        </mxCell>
+        <mxCell id="commit-order" value="&lt;b&gt;5  Commit order + inbox&lt;/b&gt;&lt;br&gt;ONE SQL transaction:&lt;br&gt;O17 = RESERVED + E42 processed" style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;rounded=1;arcSize=8;fillColor=#ffffff;strokeColor=#187a69;strokeWidth=1.5;align=left;verticalAlign=middle;spacing=16;" vertex="1" parent="orders">
+          <mxGeometry x="24" y="407" width="402" height="102" as="geometry" />
+        </mxCell>
+        <mxCell id="ack" value="&lt;b&gt;6  Send consumer ACK&lt;/b&gt;&lt;br&gt;Only after the Orders commit." style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;rounded=1;arcSize=8;fillColor=#ffffff;strokeColor=#187a69;strokeWidth=1.5;align=left;verticalAlign=middle;spacing=16;" vertex="1" parent="orders">
+          <mxGeometry x="24" y="539" width="402" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="removed" value="&lt;b&gt;Remove the delivery&lt;/b&gt;&lt;br&gt;RabbitMQ delivery is complete." style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;rounded=1;arcSize=8;fillColor=#ffffff;strokeColor=#9c6720;strokeWidth=1.5;align=left;verticalAlign=middle;spacing=16;" vertex="1" parent="rabbit">
+          <mxGeometry x="24" y="539" width="342" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="local-save-send" source="save-reservation" target="publish" value="" edge="1" parent="1" style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#2563a6;fontColor=#2563a6;fontSize=19;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="publication" source="publish" target="queued" value="" edge="1" parent="1" style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#2563a6;fontColor=#2563a6;fontSize=19;labelBackgroundColor=#ffffff;dashed=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="delivery" source="queued" target="delivered" value="" edge="1" parent="1" style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#2563a6;fontColor=#2563a6;fontSize=19;labelBackgroundColor=#ffffff;dashed=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="publisher-confirm" source="queued" target="confirmed" value="" edge="1" parent="1" style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#9c6720;fontColor=#9c6720;fontSize=19;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="outbox-cleanup" source="confirmed" target="remove-outbox" value="" edge="1" parent="1" style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#9c6720;fontColor=#9c6720;fontSize=19;labelBackgroundColor=#ffffff;dashed=1;exitX=0;exitY=0.5;entryX=1;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="process" source="delivered" target="commit-order" value="" edge="1" parent="1" style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#187a69;fontColor=#187a69;fontSize=19;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="commit-before-ack" source="commit-order" target="ack" value="" edge="1" parent="1" style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#187a69;fontColor=#187a69;fontSize=19;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="consumer-ack" source="ack" target="removed" value="" edge="1" parent="1" style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#187a69;fontColor=#187a69;fontSize=19;labelBackgroundColor=#ffffff;dashed=1;exitX=0;exitY=0.5;entryX=1;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="failure-title" value="&lt;b&gt;If something fails, E42 keeps its identity.&lt;/b&gt;" style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=29;fontColor=#172b4d;" vertex="1" parent="1">
+          <mxGeometry x="30" y="815" width="1380" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="broker-outage" value="&lt;b&gt;RabbitMQ unavailable?&lt;/b&gt;&lt;br&gt;E42 stays in the Products outbox.&lt;br&gt;The worker retries when the broker returns." style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;rounded=1;arcSize=8;fillColor=#f5f7fb;strokeColor=#d6deea;align=left;spacing=20;" vertex="1" parent="1">
+          <mxGeometry x="30" y="880" width="660" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="crash-before-ack" value="&lt;b&gt;Orders crashes after commit, before ACK?&lt;/b&gt;&lt;br&gt;RabbitMQ redelivers E42. The inbox already has E42:&lt;br&gt;skip the business update, then ACK." style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;rounded=1;arcSize=8;fillColor=#f5f7fb;strokeColor=#d6deea;align=left;spacing=20;" vertex="1" parent="1">
+          <mxGeometry x="720" y="880" width="690" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="timing" value="Read within each lane from top to bottom. Broker confirmation and consumer processing may overlap." style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=20;fontColor=#475569;" vertex="1" parent="1">
+          <mxGeometry x="30" y="1030" width="1380" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="duplicate" value="A lost confirmation can also trigger a duplicate publish. The same eventId lets the Orders inbox recognise it." style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=20;fontColor=#475569;" vertex="1" parent="1">
+          <mxGeometry x="30" y="1068" width="1380" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-message" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=2;dashed=1;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="30" y="1146" as="sourcePoint" />
+            <mxPoint x="160" y="1146" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="legend-message-label" value="Dashed: messages between services (event, broker confirmation or ACK)." style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=22;fontColor=#475569;" vertex="1" parent="1">
+          <mxGeometry x="185" y="1128" width="1225" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-local" edge="1" parent="1" style="html=1;endArrow=block;endFill=1;strokeColor=#475569;strokeWidth=2;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="30" y="1194" as="sourcePoint" />
+            <mxPoint x="160" y="1194" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="legend-local-label" value="Solid: processing steps within the same service." style="html=1;convertToSvg=1;whiteSpace=wrap;fontFamily=Arial;fontColor=#172b4d;fontSize=23;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=22;fontColor=#475569;" vertex="1" parent="1">
+          <mxGeometry x="185" y="1176" width="1225" height="36" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
