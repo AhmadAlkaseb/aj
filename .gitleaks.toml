@@ -8,3 +8,17 @@ description = "Internal JDBC endpoint, not a credential; exact value only"
 regexTarget = "match"
 # Gitleaks' generic rule matches this suffix of the JDBC URL.
 regexes = ['''^keycloak-db:5432/keycloak"$''']
+
+[[allowlists]]
+description = "Local-only SOAP example database credentials, bound to loopback"
+commits = [
+    "8bcccf419a4357b59667dad0069069cb32b3521a",
+    "2dfe9c86fe6f8c181d40652a067a6f14b35bafe1",
+    "49b987370333674b0fc9e2ebcdfb17fe5ab5a141",
+    "a5c507e7e9853fe0c0248bbb9765c14795a2eaa8",
+]
+paths = [
+    '''^system-integration/exam/soap/compose\.yaml$''',
+    '''^system-integration/exam/soap/src/main/resources/application\.properties$''',
+]
+condition = "AND"
