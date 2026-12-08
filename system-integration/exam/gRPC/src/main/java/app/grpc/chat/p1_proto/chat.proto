@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package chat;
+
+// Generér hver Protobuf-besked som sin egen Java-klasse.
+option java_multiple_files = true;
+// Placér de genererede Java-klasser i denne Java-pakke.
+option java_package = "app.grpc.generated";
+// Navnet på den genererede wrapper-klasse for denne .proto-fil.
+option java_outer_classname = "ChatProtocol";
+
+service ChatService {
+  rpc CreateRoom(CreateRoomRequest) returns (RoomResponse);
+  rpc Chat(stream ChatMessageRequest) returns (stream ChatMessageResponse);
+}
+
+message CreateRoomRequest {
+  string room_name = 1;
+}
+
+message RoomResponse {
+  string room_id = 1;
+  string room_name = 2;
+  int32 created_at = 3;
+}
+
+message ChatMessageRequest {
+  string room_id = 1;
+  string sender = 2;
+  string content = 3;
+}
+
+message ChatMessageResponse {
+  string room_id = 1;
+  string sender = 2;
+  string content = 3;
+  int32 sent_at = 4;
+}

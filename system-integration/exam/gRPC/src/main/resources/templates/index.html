@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="da" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
+    <title>Sikkerhedsdemonstration</title>
+</head>
+<body>
+<main>
+    <h1>Sikkerhedsdemonstration</h1>
+    <p>En lille webdemo af XSS-sikker beskedvisning og CSRF-beskyttede POST-kald.</p>
+    <form id="message-form">
+        <label for="message">Besked</label>
+        <input id="message" name="message" maxlength="2000" required>
+        <button type="submit">Send</button>
+    </form>
+    <p id="status" role="status"></p>
+    <ul id="messages"></ul>
+</main>
+<script>
+    const form = document.getElementById("message-form");
+    const messageInput = document.getElementById("message");
+    const messagesList = document.getElementById("messages");
+    const status = document.getElementById("status");
+    const csrfToken = document.querySelector('meta[name="_csrf"]').content;
+    const csrfHeader = document.querySelector('meta[name="_csrf_header"]').content;
+
+    function displayMessage(response) {
+        const messageElement = document.createElement("li");
+        // Vis beskeden som tekst, så browseren ikke fortolker den som HTML.
+        messageElement.textContent = response.content;
+        messagesList.append(messageElement);
+    }
+
+    async function loadMessages() {
+        const response = await fetch("/api/messages");
+        if (!response.ok) {
+            throw new Error("Kunne ikke hente beskeder.");
+        }
+        const messages = await response.json();
+        messages.forEach(displayMessage);
+    }
+
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        status.textContent = "";
+        try {
+            const response = await fetch("/api/messages", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    [csrfHeader]: csrfToken
+                },
+                body: JSON.stringify({content: messageInput.value})
+            });
+            if (!response.ok) {
+                throw new Error("Beskeden blev afvist.");
+            }
+            displayMessage(await response.json());
+            messageInput.value = "";
+        } catch (error) {
+            status.textContent = error.message;
+        }
+    });
+
+    loadMessages().catch((error) => {
+        status.textContent = error.message;
+    });
+</script>
+</body>
+</html>
