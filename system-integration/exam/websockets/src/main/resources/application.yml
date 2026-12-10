@@ -1,0 +1,25 @@
+server:
+  port: ${SERVER_PORT:443}
+  http2:
+    enabled: false
+  ssl:
+    enabled: true
+    key-store: ${SSL_KEY_STORE:file:./certs/localhost.p12}
+    key-store-password: ${SSL_KEY_STORE_PASSWORD:local_dev_password}
+    key-store-type: PKCS12
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        secure: true
+        same-site: strict
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/websocket_chat}
+    username: ${POSTGRES_USER:chat_user}
+    password: ${POSTGRES_PASSWORD:local_dev_password}
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+chat:
+  allowed-origins: ${CHAT_ALLOWED_ORIGINS:https://localhost}

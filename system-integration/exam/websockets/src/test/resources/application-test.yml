@@ -1,0 +1,10 @@
+# Databaseadgangen erstattes af en mock i BaseApiTest.
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration
+
+# Kun i tests: tillad også klientens origin med testserverens tilfældige port.
+chat:
+  allowed-origins: "*"

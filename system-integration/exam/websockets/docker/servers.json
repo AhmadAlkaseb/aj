@@ -1,0 +1,1 @@
+{"Servers":{"1":{"Name":"WebSocket Chat","Group":"Servers","Host":"postgres","Port":5432,"MaintenanceDB":"websocket_chat","Username":"chat_user","SSLMode":"prefer"}}}
