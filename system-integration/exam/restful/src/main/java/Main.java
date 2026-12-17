@@ -1,8 +1,8 @@
 import io.javalin.Javalin;
-import etl.DatabaseResourceManager;
-import persistence.DatabaseSeeder;
-import routes.Routes;
-import routes.AuthRoutes;
+import p6_etl.database.DatabaseResourceManager;
+import p1_persistence.DatabaseSeeder;
+import p4_routes.Routes;
+import p4_routes.AuthRoutes;
 import java.sql.SQLException;
 
 public class Main {
@@ -20,7 +20,7 @@ public class Main {
         DatabaseSeeder.seed();
 
         // Fjern // for at fordele data til shards og derefter samle dem i warehouse.
-        new etl.WarehouseEtlService().run();
+        new p6_etl.warehouse.WarehouseEtlService().run();
 
         app.start(7070);
     }

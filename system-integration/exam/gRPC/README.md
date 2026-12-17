@@ -13,8 +13,8 @@ En lille Java 17/Maven-chat med en unary RPC til at oprette chatrum og en bidire
 
 ### P2 — Databaseopsætning
 
-- `docker-compose.yml` starter PostgreSQL og pgAdmin.
-- `src/main/resources/db/init.sql` opretter tabeller og indeks.
+- `../compose.yaml` starter PostgreSQL og pgAdmin.
+- `../compose.yaml` (fælles databaseinitialisering) opretter tabeller og indeks.
 - Mappe: `src/main/java/app/grpc/chat/p2_database/`
 - `DatabaseConfig` åbner forbindelser til PostgreSQL.
 
@@ -53,7 +53,7 @@ En lille Java 17/Maven-chat med en unary RPC til at oprette chatrum og en bidire
 Start databasen og pgAdmin:
 
 ```powershell
-docker compose up -d
+docker compose -f ../compose.yaml up -d
 ```
 
 Byg projektet og kør testene:
@@ -82,7 +82,7 @@ Serveren lytter som standard på port `50051`. pgAdmin åbnes på `http://localh
 
 pgAdmin-forbindelsen til databasen bruger host `postgres`, port `5432`, database `grpc_chat` og som standard `chat_user`/`local_dev_password`. Log ind i pgAdmin med `admin@example.com`/`local_pgadmin_password`.
 
-Indstillingerne kan overskrives med miljøvariablerne `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `PGADMIN_EMAIL`, `PGADMIN_PASSWORD`, `DB_URL`, `DB_USER`, `DB_PASSWORD` og `GRPC_PORT`. Standardadgangskoderne er kun til lokal udvikling.
+Indstillingerne kan overskrives med miljøvariablerne `PGADMIN_EMAIL`, `PGADMIN_PASSWORD`, `DB_URL`, `DB_USER`, `DB_PASSWORD` og `GRPC_PORT`. Standardadgangskoderne er kun til lokal udvikling.
 
 ## Sikkerhed
 

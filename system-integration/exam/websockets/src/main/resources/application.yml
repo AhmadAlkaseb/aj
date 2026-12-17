@@ -15,7 +15,7 @@ server:
         same-site: strict
 spring:
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5433/websocket_chat}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/websocket_chat}
     username: ${POSTGRES_USER:chat_user}
     password: ${POSTGRES_PASSWORD:local_dev_password}
   jackson:

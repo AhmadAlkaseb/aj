@@ -1,0 +1,98 @@
+# X-Content-Type-Options: nosniff
+# Content-Type fortæller browseren, hvilken type indhold serveren sender, fx application/json.
+# nosniff beder browseren holde sig til den type i stedet for at gætte en anden ud fra indholdet.
+# Fx skal tekst/JSON med HTML-lignende indhold ikke pludselig fortolkes som en HTML-side.
+# Det hjælper mod XSS sammen med den korrekte Content-Type, men fjerner ikke HTML fra data.
+# En bogtitel med <script> er stadig tekst i vores JSON; en frontend skal også vise den som tekst.
+
+@baseUrl = http://localhost:7070/api/v1
+@token = {{$dotenv BOOK_API_TOKEN}}
+@tokenId = {{$dotenv BOOK_API_TOKEN_ID}}
+
+### Login via Keycloak/GitHub (udføres i browseren)
+# Åbn http://localhost:7070/api/v1/auth og gennemfør login.
+
+### 01 - Hent forfattere med søgning og pagination
+# @name authors
+# @expect 200
+# @expect-error 400 - Sæt page=-1.
+GET {{baseUrl}}/authors
+Authorization: Bearer {{token}}
+
+### 02 - Hent kategorier med søgning og pagination
+# @name categories
+# @expect 200
+# @expect-error 400 - Sæt size=0.
+GET {{baseUrl}}/categories?search=Romance&page=0&size=10
+Authorization: Bearer {{token}}
+
+### 03 - Opret en bog
+# @name createBook
+# @expect 201
+# @expect-error 400 - Sæt title til en tom tekst.
+POST {{baseUrl}}/books
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "HTTP Testbog",
+  "authorId": "{{authors.response.body.$.items[0].id}}",
+  "categoryId": "{{categories.response.body.$.items[0].id}}"
+}
+
+### 04 - Hent bøger med søgning og pagination
+# @name books
+# @expect 200
+# @expect-error 400 - Sæt size=101 (maksimum er 100).
+GET {{baseUrl}}/books?search=HTTP%20Testbog&page=0&size=10
+Authorization: Bearer {{token}}
+
+### 05 - Hent en forfatter via ID
+# @name author
+# @expect 200
+# @expect-error 404 - Brug et gyldigt UUID, som ikke findes.
+GET {{baseUrl}}/authors/{{authors.response.body.$.items[0].id}}
+Authorization: Bearer {{token}}
+
+### 06 - Hent en kategori via ID
+# @name category
+# @expect 200
+# @expect-error 404 - Brug et gyldigt UUID, som ikke findes.
+GET {{baseUrl}}/categories/{{categories.response.body.$.items[0].id}}
+Authorization: Bearer {{token}}
+
+### 07 - Hent en bog via ID
+# @name book
+# @expect 200
+# @expect-error 404 - Brug et gyldigt sammensat bog-ID, som ikke findes.
+GET {{baseUrl}}/books/{{createBook.response.body.$.id}}
+Authorization: Bearer {{token}}
+
+### 08 - Opdater bogen
+# @name updateBook
+# @expect 200
+# @expect-error 400 - Sæt title til en tom tekst, og behold et eksisterende bog-ID.
+PUT {{baseUrl}}/books/{{createBook.response.body.$.id}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "HTTP Testbog opdateret",
+  "authorId": "{{authors.response.body.$.items[0].id}}",
+  "categoryId": "{{categories.response.body.$.items[0].id}}"
+}
+
+### 09 - Slet bogen
+# @name deleteBook
+# @expect 204
+# @expect-error 404 - Kør samme sletning igen, efter at bogen er slettet.
+DELETE {{baseUrl}}/books/{{createBook.response.body.$.id}}
+Authorization: Bearer {{token}}
+
+### 10 - Logout: tilbagekald dit token
+# @name logout
+# @expect 204
+# @expect-error 401 - Brug et ugyldigt/udløbet token, eller kør logout igen med det tilbagekaldte token.
+# Logout skal køres til sidst, da tokenet derefter ikke længere giver adgang.
+DELETE {{baseUrl}}/auth/tokens/{{tokenId}}
+Authorization: Bearer {{token}}

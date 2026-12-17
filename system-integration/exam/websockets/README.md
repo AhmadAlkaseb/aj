@@ -1,6 +1,6 @@
 # WebSocket-chat
 
-Start PostgreSQL med `docker compose up -d`, og start `app.chat.ChatApplication`
+Start PostgreSQL med `docker compose -f ../compose.yaml up -d`, og start `app.chat.ChatApplication`
 fra din IDE eller med `mvn spring-boot:run` i projektmappen.
 Serveren bruger kun HTTP/1.1 med HTTPS på port 443 og WebSocket via GET Upgrade.
 

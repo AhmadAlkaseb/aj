@@ -1,0 +1,188 @@
+name: exam
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: localpostgres
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    configs:
+      - source: init_databases
+        target: /docker-entrypoint-initdb.d/001-init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  pgadmin:
+    image: dpage/pgadmin4:9.18
+    environment:
+      PGADMIN_DISABLE_POSTFIX: "true"
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@example.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-local_pgadmin_password}
+    ports:
+      - "127.0.0.1:5050:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    configs:
+      - source: pgadmin_servers
+        target: /pgadmin4/servers.json
+    depends_on:
+      postgres:
+        condition: service_healthy
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "always"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: adminpass
+      KC_HOSTNAME: http://localhost:8080
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+      - ./docker/keycloak:/opt/keycloak/data/import:ro
+volumes:
+  postgres_data:
+  pgadmin_data:
+  redis_data:
+  keycloak_data:
+configs:
+  init_databases:
+    content: |
+      CREATE ROLE bookuser LOGIN PASSWORD 'bookpass';
+      CREATE ROLE graphql_user LOGIN PASSWORD 'localpassword';
+      CREATE ROLE chat_user LOGIN PASSWORD 'local_dev_password';
+      CREATE ROLE soap LOGIN PASSWORD '622f7e8eaec14681955849732fa629cf';
+      CREATE DATABASE bookcatalog OWNER bookuser;
+      CREATE DATABASE shard0 OWNER bookuser;
+      CREATE DATABASE shard1 OWNER bookuser;
+      CREATE DATABASE shard2 OWNER bookuser;
+      CREATE DATABASE warehouse OWNER bookuser;
+      CREATE DATABASE bookdb OWNER graphql_user;
+      CREATE DATABASE soap OWNER soap;
+      CREATE DATABASE websocket_chat OWNER chat_user;
+      CREATE DATABASE grpc_chat OWNER chat_user;
+      \connect grpc_chat
+      SET ROLE chat_user;
+      CREATE TABLE IF NOT EXISTS chat_rooms (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          name VARCHAR(100) NOT NULL UNIQUE,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      
+      CREATE TABLE IF NOT EXISTS chat_messages (
+          id BIGSERIAL PRIMARY KEY,
+          room_id UUID NOT NULL REFERENCES chat_rooms(id) ON DELETE CASCADE,
+          sender VARCHAR(80) NOT NULL,
+          content VARCHAR(2000) NOT NULL,
+          sent_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      
+      CREATE INDEX IF NOT EXISTS idx_chat_messages_room_sent_at
+          ON chat_messages (room_id, sent_at);
+      
+      RESET ROLE;
+  pgadmin_servers:
+    content: |
+      {
+        "Servers": {
+          "1": {
+            "Name": "bookcatalog",
+            "Group": "ETL",
+            "Host": "postgres",
+            "Port": 5432,
+            "MaintenanceDB": "bookcatalog",
+            "Username": "bookuser",
+            "SSLMode": "prefer"
+          },
+          "2": {
+            "Name": "shard0",
+            "Group": "ETL",
+            "Host": "postgres",
+            "Port": 5432,
+            "MaintenanceDB": "shard0",
+            "Username": "bookuser",
+            "SSLMode": "prefer"
+          },
+          "3": {
+            "Name": "shard1",
+            "Group": "ETL",
+            "Host": "postgres",
+            "Port": 5432,
+            "MaintenanceDB": "shard1",
+            "Username": "bookuser",
+            "SSLMode": "prefer"
+          },
+          "4": {
+            "Name": "shard2",
+            "Group": "ETL",
+            "Host": "postgres",
+            "Port": 5432,
+            "MaintenanceDB": "shard2",
+            "Username": "bookuser",
+            "SSLMode": "prefer"
+          },
+          "5": {
+            "Name": "warehouse",
+            "Group": "ETL",
+            "Host": "postgres",
+            "Port": 5432,
+            "MaintenanceDB": "warehouse",
+            "Username": "bookuser",
+            "SSLMode": "prefer"
+          },
+          "6": {
+            "Name": "bookdb",
+            "Group": "Exam",
+            "Host": "postgres",
+            "Port": 5432,
+            "MaintenanceDB": "bookdb",
+            "Username": "graphql_user",
+            "SSLMode": "prefer"
+          },
+          "7": {
+            "Name": "soap",
+            "Group": "Exam",
+            "Host": "postgres",
+            "Port": 5432,
+            "MaintenanceDB": "soap",
+            "Username": "soap",
+            "SSLMode": "prefer"
+          },
+          "8": {
+            "Name": "websocket_chat",
+            "Group": "Exam",
+            "Host": "postgres",
+            "Port": 5432,
+            "MaintenanceDB": "websocket_chat",
+            "Username": "chat_user",
+            "SSLMode": "prefer"
+          },
+          "9": {
+            "Name": "grpc_chat",
+            "Group": "Exam",
+            "Host": "postgres",
+            "Port": 5432,
+            "MaintenanceDB": "grpc_chat",
+            "Username": "chat_user",
+            "SSLMode": "prefer"
+          }
+        }
+      }

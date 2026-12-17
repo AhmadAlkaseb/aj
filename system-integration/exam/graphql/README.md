@@ -11,7 +11,7 @@ Krav: Java 17 eller nyere, Maven og Docker Desktop med Linux-containere.
 Kør fra projektets rod:
 
 ```powershell
-docker compose -f p1database/compose.yaml up -d
+docker compose -f ../compose.yaml up -d
 mvn spring-boot:run
 ```
 
@@ -35,7 +35,7 @@ Egne mapper er nummereret. Maven-standardmapper (`src/main/java`, `src/main/reso
 beholder deres navne, så IDE og byggeværktøj genkender dem. Java-pakker bruger `p1model`
 frem for mellemrum og parenteser, fordi de skal være gyldige pakkenavne.
 
-1. `p1database/compose.yaml`: starter PostgreSQL og pgAdmin.
+1. `../compose.yaml`: starter PostgreSQL og pgAdmin.
 2. `src/main/resources/p1database`: SQL-migration, der opretter tabeller og bøger.
 3. `src/main/resources/p2schema`: SDL, som definerer API-kontrakten.
 4. `src/main/java/dk/exam/p1model`: Book, AppUser og AuthToken repræsenterer tabellerne.
@@ -53,7 +53,7 @@ Requestens vej: HTTP → BearerTokenFilter → DataFetcher → Service → Repos
 
 ## pgAdmin
 
-Åbn http://localhost:5050 og log ind med `admin@example.com` / `localadmin`.
+Åbn http://localhost:5050 og log ind med `admin@example.com` / `local_pgadmin_password`.
 Registrér en server med navn `Exam database` og disse Connection-værdier:
 
 | Felt | Værdi |
@@ -61,12 +61,12 @@ Registrér en server med navn `Exam database` og disse Connection-værdier:
 | Host | postgres |
 | Port | 5432 |
 | Database | bookdb |
-| Username | bookuser |
+| Username | graphql_user |
 | Password | localpassword |
 
 `postgres` er Docker-servicens navn. Java kører på værten og bruger derfor `localhost`.
 Tabellerne findes under Databases → bookdb → Schemas → public → Tables.
-Docker-volumes bevarer data ved genstart. `docker compose -f p1database/compose.yaml down`
+Docker-volumes bevarer data ved genstart. `docker compose -f ../compose.yaml down`
 stopper containerne uden at slette data.
 
 ## Sikkerhed, som du skal kunne forklare
