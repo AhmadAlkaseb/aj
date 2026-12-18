@@ -22,8 +22,7 @@ public class AuthRoutes {
         // Alle domåne-endpoints kræver et gyldigt access token.
         app.beforeMatched(ctx -> {
             String path = ctx.matchedPath();
-            if (path.equals(Routes.BASE_PATH + "/etl/runs")
-                    || path.equals(Routes.BASE_PATH + "/books") || path.startsWith(Routes.BASE_PATH + "/books/")
+            if (path.equals(Routes.BASE_PATH + "/books") || path.startsWith(Routes.BASE_PATH + "/books/")
                     || path.equals(Routes.BASE_PATH + "/authors") || path.startsWith(Routes.BASE_PATH + "/authors/")
                     || path.equals(Routes.BASE_PATH + "/categories") || path.startsWith(Routes.BASE_PATH + "/categories/")) {
                 jwt.authenticate(ctx);

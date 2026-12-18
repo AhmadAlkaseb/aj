@@ -16,7 +16,7 @@
 # @name authors
 # @expect 200
 # @expect-error 400 - Sæt page=-1.
-GET {{baseUrl}}/authors
+GET {{baseUrl}}/authors?search=Joseph&page=0&size=3
 Authorization: Bearer {{token}}
 
 ### 02 - Hent kategorier med søgning og pagination

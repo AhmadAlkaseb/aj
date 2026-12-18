@@ -30,8 +30,6 @@ public class Routes {
         app.get(BASE_PATH + "/categories/{id}", categoryController::findById);
         app.get(BASE_PATH + "/books/{id}", bookController::findById);
 
-        app.post(BASE_PATH + "/etl/runs", new p6_etl.execution.EtlRunController()::run);
-
         // Opret, opdater og slet en bog.
         app.post(BASE_PATH + "/books", bookController::create);
         app.put(BASE_PATH + "/books/{id}", bookController::update);

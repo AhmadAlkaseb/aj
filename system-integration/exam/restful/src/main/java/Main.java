@@ -19,7 +19,7 @@ public class Main {
         // Nulstil den normale database og indsæt 50 virkelige eksempler i hver tabel.
         DatabaseSeeder.seed();
 
-        // Fjern // for at fordele data til shards og derefter samle dem i warehouse.
+        // Fordel data til shards og saml dem derefter i warehouse.
         new p6_etl.warehouse.WarehouseEtlService().run();
 
         app.start(7070);
