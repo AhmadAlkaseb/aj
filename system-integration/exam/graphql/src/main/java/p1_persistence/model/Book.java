@@ -1,7 +1,12 @@
-package dk.exam.p1model;
+package p1_persistence.model;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(name = "books")
 public class Book {
@@ -10,14 +15,10 @@ public class Book {
     private String title;
     private String author;
 
-    protected Book() {}
 
     public Book(String title, String author) {
         this.title = title;
         this.author = author;
     }
     
-    public int getId() { return id; }
-    public String getTitle() { return title; }
-    public String getAuthor() { return author; }
 }

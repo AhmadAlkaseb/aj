@@ -1,7 +1,12 @@
-package dk.exam.p1model;
+package p1_persistence.model;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(name = "auth_tokens")
 public class AuthToken {
@@ -11,7 +16,6 @@ public class AuthToken {
     private int userId;
     private java.time.Instant expiresAt;
 
-    protected AuthToken() {}
 
     public AuthToken(String tokenHash, int userId, java.time.Instant expiresAt) {
         this.tokenHash = tokenHash;
@@ -19,8 +23,4 @@ public class AuthToken {
         this.expiresAt = expiresAt;
     }
     
-    public int getId() { return id; }
-    public String getTokenHash() { return tokenHash; }
-    public int getUserId() { return userId; }
-    public java.time.Instant getExpiresAt() { return expiresAt; }
 }

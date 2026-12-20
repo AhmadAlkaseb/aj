@@ -1,7 +1,12 @@
-package dk.exam.p1model;
+package p1_persistence.model;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(name = "users")
 public class AppUser {
@@ -10,14 +15,10 @@ public class AppUser {
     private String username;
     private String passwordHash;
 
-    protected AppUser() {}
     
     public AppUser(String username, String passwordHash) {
         this.username = username;
         this.passwordHash = passwordHash;
     }
 
-    public int getId() { return id; }
-    public String getUsername() { return username; }
-    public String getPasswordHash() { return passwordHash; }
 }

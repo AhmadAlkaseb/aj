@@ -1,14 +1,22 @@
-@url = http://localhost:8080/graphql
+@baseUrl = http://localhost:8081
+@url = {{baseUrl}}/graphql
+
+### 00. Hent CSRF-token først. REST Client skal beholde sessionscookien mellem kald.
+# @name csrf
+GET {{baseUrl}}/csrf
+
 
 ### 01. Alle bøger — forvent en liste i data.books
 POST {{url}}
 Content-Type: application/json
+X-CSRF-TOKEN: {{csrf.response.body.$.token}}
 
 {"query": "{ books { id title author } }"}
 
 ### 02. Én bog — forvent bogen med id 1
 POST {{url}}
 Content-Type: application/json
+X-CSRF-TOKEN: {{csrf.response.body.$.token}}
 
 {"query": "query ($id: ID!) { book(id: $id) { id title author } }", "variables": {"id": "1"}}
 
@@ -16,6 +24,7 @@ Content-Type: application/json
 # @name login
 POST {{url}}
 Content-Type: application/json
+X-CSRF-TOKEN: {{csrf.response.body.$.token}}
 
 {"query": "mutation ($username: String!, $password: String!) { login(username: $username, password: $password) }", "variables": {"username": "student", "password": "ExamPassword123!"}}
 
@@ -23,6 +32,7 @@ Content-Type: application/json
 # @name createBook
 POST {{url}}
 Content-Type: application/json
+X-CSRF-TOKEN: {{csrf.response.body.$.token}}
 Authorization: Bearer {{login.response.body.$.data.login}}
 
 {"query": "mutation ($title: String!, $author: String!) { createBook(title: $title, author: $author) { id title author } }", "variables": {"title": "Eksamensbogen", "author": "Student"}}
@@ -30,6 +40,7 @@ Authorization: Bearer {{login.response.body.$.data.login}}
 ### 05. Slet den oprettede bog — forvent data.deleteBook = true
 POST {{url}}
 Content-Type: application/json
+X-CSRF-TOKEN: {{csrf.response.body.$.token}}
 Authorization: Bearer {{login.response.body.$.data.login}}
 
 {"query": "mutation ($id: ID!) { deleteBook(id: $id) }", "variables": {"id": "{{createBook.response.body.$.data.createBook.id}}"}}
@@ -37,6 +48,7 @@ Authorization: Bearer {{login.response.body.$.data.login}}
 ### 06. Logout — forvent data.logout = true
 POST {{url}}
 Content-Type: application/json
+X-CSRF-TOKEN: {{csrf.response.body.$.token}}
 Authorization: Bearer {{login.response.body.$.data.login}}
 
 {"query": "mutation { logout }"}

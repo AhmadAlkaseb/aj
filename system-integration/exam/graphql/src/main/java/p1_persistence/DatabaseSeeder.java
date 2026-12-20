@@ -1,13 +1,13 @@
-package dk.exam.p6demodata;
+package p1_persistence;
 
-import dk.exam.p1model.AppUser;
-import dk.exam.p2repository.AppUserRepository;
+import p1_persistence.model.AppUser;
+import p2_dao.AppUserRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 @Component
-public class DemoDataInitializer implements CommandLineRunner {
+public class DatabaseSeeder implements CommandLineRunner {
     // Login til den lokale eksamensdemo.
     private static final String DEMO_USERNAME = "student";
     private static final String DEMO_PASSWORD = "ExamPassword123!";
@@ -15,7 +15,7 @@ public class DemoDataInitializer implements CommandLineRunner {
     private final AppUserRepository users;
     private final PasswordEncoder passwords;
 
-    public DemoDataInitializer(AppUserRepository users, PasswordEncoder passwords) {
+    public DatabaseSeeder(AppUserRepository users, PasswordEncoder passwords) {
         this.users = users;
         this.passwords = passwords;
     }

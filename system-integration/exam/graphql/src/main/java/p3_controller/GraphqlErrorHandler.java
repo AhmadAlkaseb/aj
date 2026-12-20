@@ -1,4 +1,4 @@
-package dk.exam.p5graphql;
+package p3_controller;
 
 import graphql.GraphQLError;
 import graphql.GraphqlErrorBuilder;
