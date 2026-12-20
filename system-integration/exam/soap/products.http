@@ -1,4 +1,4 @@
-@baseUrl = http://localhost:8080
+@baseUrl = http://localhost:8081
 @csrfToken = {{csrf.response.body.$.token}}
 @productId = {{createProduct.response.body.//*[local-name()='id']/text()}}
 

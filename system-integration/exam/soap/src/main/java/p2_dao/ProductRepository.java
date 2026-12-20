@@ -1,11 +1,11 @@
-package app.p3repository;
+package p2_dao;
 
-import app.p1model.Product;
+import p1_persistence.model.Product;
 
-import java.math.BigDecimal;
 import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -14,8 +14,9 @@ public class ProductRepository {
     private final JdbcTemplate jdbc;
     
     // Omdanner en række fra databasen til et Product-objekt
+    @NonNull
     private final RowMapper<Product> mapper = (rs, row) ->
-            new Product(rs.getInt("id"), rs.getString("name"), rs.getBigDecimal("price"));
+            new Product(rs.getInt("id"), rs.getString("name"), rs.getDouble("price"));
 
     public ProductRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
@@ -32,14 +33,19 @@ public class ProductRepository {
     }
 
     // Opretter et produkt. RETURNING id giver os databasens genererede id.
-    public Product create(String name, BigDecimal price) {
-        int id = jdbc.queryForObject("INSERT INTO products (name, price) VALUES (?, ?) RETURNING id",
+    public Product create(String name, double price) {
+        Integer id = jdbc.queryForObject("INSERT INTO products (name, price) VALUES (?, ?) RETURNING id",
                 Integer.class, name, price);
+
+        if (id == null) {
+            throw new IllegalStateException("Databasen returnerede ikke et id for det oprettede produkt.");
+        }
+        
         return new Product(id, name, price);
     }
 
     // Returnerer true, hvis præcis en række blev opdateret.
-    public boolean update(int id, String name, BigDecimal price) {
+    public boolean update(int id, String name, double price) {
         return jdbc.update("UPDATE products SET name = ?, price = ? WHERE id = ?", name, price, id) == 1;
     }
 }

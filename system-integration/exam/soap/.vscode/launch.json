@@ -5,7 +5,7 @@
             "type": "java",
             "name": "Start SOAP",
             "request": "launch",
-            "mainClass": "app.SoapApplication",
+            "mainClass": "Main",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal"
         }

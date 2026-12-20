@@ -1,4 +1,4 @@
-package app.p2fault;
+package p4_fault;
 
 import jakarta.xml.bind.annotation.*;
 import jakarta.xml.ws.WebFault;
