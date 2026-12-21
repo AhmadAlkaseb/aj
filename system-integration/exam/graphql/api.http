@@ -18,7 +18,7 @@ POST {{url}}
 Content-Type: application/json
 X-CSRF-TOKEN: {{csrf.response.body.$.token}}
 
-{"query": "query ($id: ID!) { book(id: $id) { id title author } }", "variables": {"id": "1"}}
+{"query": "query ($id: ID!) { book(id: $id) { id title author } }", "variables": {"id": "2"}}
 
 ### 03. Login — forvent et token i data.login
 # @name login

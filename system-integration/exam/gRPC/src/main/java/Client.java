@@ -1,10 +1,12 @@
 import app.grpc.generated.ChatMessageRequest;
 import app.grpc.generated.ChatMessageResponse;
 import app.grpc.generated.RoomResponse;
-import app.grpc.chat.p7_client.ChatClient;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
 import io.grpc.stub.StreamObserver;
+import p6_client.ChatClient;
+import p6_client.SessionClient;
+import java.net.URI;
 
 import java.util.Scanner;
 import java.util.concurrent.CountDownLatch;
@@ -13,14 +15,16 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 public class Client {
     public static void main(String[] args) throws Exception {
-        int port = Integer.parseInt(System.getenv().getOrDefault("GRPC_PORT", "50051"));
+        int port = Main.GRPC_PORT;
         ManagedChannel channel = ManagedChannelBuilder
-                .forAddress("localhost", port)
+                .forAddress("127.0.0.1", port)
                 .usePlaintext()
                 .build();
 
-        try (Scanner scanner = new Scanner(System.in)) {
-            ChatClient chatClient = new ChatClient(channel);
+        try (Scanner scanner = new Scanner(System.in);
+             SessionClient sessionClient = new SessionClient(URI.create("http://127.0.0.1:" + Main.HTTP_PORT))) {
+            var session = sessionClient.openSession();
+            ChatClient chatClient = new ChatClient(channel, session);
             String roomId = selectRoom(scanner, chatClient);
             System.out.print("Dit navn: ");
             String sender = scanner.nextLine().trim();
