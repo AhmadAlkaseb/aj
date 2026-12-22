@@ -1,3 +1,5 @@
+// Se README.md i projektmappen for opstart og brug fra terminalen.
+
 import app.grpc.generated.ChatMessageRequest;
 import app.grpc.generated.ChatMessageResponse;
 import app.grpc.generated.RoomResponse;
