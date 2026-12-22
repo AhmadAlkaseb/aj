@@ -1,6 +1,6 @@
-package app.chat.p4_websocket;
+package p4_websocket;
 
-import app.chat.p3_security.CsrfHandshakeInterceptor;
+import p5_security.csrf.CsrfHandshakeInterceptor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
@@ -17,7 +17,7 @@ public class WebSocketConfig implements WebSocketConfigurer {
             ChatHandler chatHandler,
             @Value("${chat.allowed-origins}") String[] allowedOrigins) {
         this.chatHandler = chatHandler;
-        // Hentes fra chat.allowed-origins i application.yml.
+        // Main sætter chat.allowed-origins ud fra serverens port.
         this.allowedOrigins = allowedOrigins;
     }
 

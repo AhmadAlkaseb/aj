@@ -1,4 +1,4 @@
-package app.chat.p1_database;
+package p2_dao;
 
 import java.util.Map;
 import java.util.UUID;

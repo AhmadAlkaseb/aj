@@ -1,7 +1,9 @@
-package app.chat.p4_websocket;
+package p4_websocket;
 
-import app.chat.p2_business.ChatService;
-import app.chat.p2_business.RoomNotFoundException;
+import p1_persistence.model.ChatRequest;
+
+import p3_controller.ChatController;
+import p3_controller.RoomNotFoundException;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -34,7 +36,7 @@ public class ChatHandler extends TextWebSocketHandler {
     private static final int AUTHENTICATION_TIMEOUT_SECONDS = 10;
 
     private final ObjectMapper json;
-    private final ChatService service;
+    private final ChatController service;
     private final ConcurrentMap<String, Connection> connections = new ConcurrentHashMap<>();
     private final ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
 
@@ -50,7 +52,7 @@ public class ChatHandler extends TextWebSocketHandler {
         }
     }
 
-    public ChatHandler(ObjectMapper json, ChatService service) {
+    public ChatHandler(ObjectMapper json, ChatController service) {
         this.json = json;
         this.service = service;
         scheduler.setPoolSize(1);

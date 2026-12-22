@@ -1,4 +1,4 @@
-package app.chat.p5_client;
+package p6_client;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -46,17 +46,23 @@ public final class ChatClient implements AutoCloseable, Session.Listener.AutoDem
             throw new IllegalArgumentException("Serveradressen skal være https://værtsnavn[:port]");
         }
         client.start();
+        // 1. Hent CSRF-tokenet. HTTP-klienten gemmer automatisk sessionscookien fra svaret.
         var response = client.getHttpClient().newRequest(server.resolve("/csrf"))
                 .timeout(10, TimeUnit.SECONDS).send();
         if (response.getStatus() != 200) {
             throw new IllegalStateException("Kunne ikke hente CSRF-token: HTTP " + response.getStatus());
         }
+        // 2. Læs tokenet fra serverens JSON-svar: { "token": "..." }.
         String token = json.readTree(response.getContentAsString()).required("token").asText();
         ClientUpgradeRequest upgrade = new ClientUpgradeRequest();
         upgrade.setHeader("Origin", "https://" + server.getRawAuthority());
+        // 3. Send tokenet som header ved åbningen. Samme HTTP-klient sender sessionscookien med.
+        // Serverens egentlige tokenkontrol sker i authenticate-beskeden nedenfor.
         upgrade.setHeader("X-CSRF-TOKEN", token);
         URI socket = URI.create("wss://" + server.getRawAuthority() + "/ws/chat");
         session = client.connect(this, socket, upgrade).get(10, TimeUnit.SECONDS);
+        // 4. Send tokenet som første WebSocket-besked, og vent på serverens bekræftelse.
+        // ChatHandler sammenligner det med tokenet fra sessionen. Et forkert token afvises.
         request("authenticate", Map.of("token", token));
     }
 

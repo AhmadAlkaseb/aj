@@ -1,4 +1,4 @@
-package app.chat.p3_security;
+package p5_security.csrf;
 
 import java.util.Map;
 import jakarta.servlet.http.HttpServletResponse;

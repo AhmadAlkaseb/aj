@@ -1,5 +1,4 @@
 server:
-  port: ${SERVER_PORT:443}
   http2:
     enabled: false
   ssl:
@@ -21,5 +20,3 @@ spring:
   jackson:
     deserialization:
       fail-on-unknown-properties: true
-chat:
-  allowed-origins: ${CHAT_ALLOWED_ORIGINS:https://localhost}

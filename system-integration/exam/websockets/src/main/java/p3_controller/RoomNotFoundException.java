@@ -1,4 +1,4 @@
-package app.chat.p2_business;
+package p3_controller;
 
 public class RoomNotFoundException extends RuntimeException {
 

@@ -1,11 +1,12 @@
-package app.chat.p3_security;
+package p5_security;
 
 import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import p5_security.csrf.CsrfProtection;
+import p5_security.xss.XssProtection;
 import org.springframework.security.web.firewall.StrictHttpFirewall;
 
 @Configuration
@@ -29,17 +30,9 @@ public class SecurityConfig {
                 // Alle andre HTTP-adresser afvises.
                 .anyRequest().denyAll());
 
-        // Beholder CSRF-beskyttelsen aktiv og gør sessionens token tilgængeligt
-        // som en request-attribut for controlleren og handshake-interceptoren.
-        // WebSocket-tokenet kontrolleres i første besked af ChatHandler.
-        http.csrf(csrf -> csrf
-                .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()));
-
-        // Fortæller browseren, at svaret ikke må indlæse ressourcer
-        // eller vises i en frame på en anden side.
-        http.headers(headers -> headers
-                .contentSecurityPolicy(policy -> policy
-                        .policyDirectives("default-src 'none'; frame-ancestors 'none'")));
+        // Saml opsætningen her; de konkrete regler ligger i hver sin sikkerhedsklasse.
+        CsrfProtection.configure(http);
+        XssProtection.configure(http);
 
         return http.build();
     }

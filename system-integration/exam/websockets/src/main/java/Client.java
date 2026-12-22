@@ -1,4 +1,4 @@
-import app.chat.p5_client.ChatClient;
+import p6_client.ChatClient;
 import java.net.URI;
 import java.util.Scanner;
 
@@ -10,6 +10,9 @@ public class Client {
                      message -> System.out.println("\n" + message.path("sender").asText()
                              + ": " + message.path("content").asText()),
                      System.err::println)) {
+            // Henter automatisk CSRF-token og sessionscookie fra /csrf,
+            // åbner WebSocket og sender tokenet til serverens kontrol.
+            // Metoden returnerer først, når serveren har accepteret tokenet.
             client.connect(URI.create(address));
             System.out.println("Forbundet til " + address);
             String room = null;

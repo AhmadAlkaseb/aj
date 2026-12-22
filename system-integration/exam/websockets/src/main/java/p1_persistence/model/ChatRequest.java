@@ -1,4 +1,4 @@
-package app.chat.p4_websocket;
+package p1_persistence.model;
 
 import com.fasterxml.jackson.databind.JsonNode;
 

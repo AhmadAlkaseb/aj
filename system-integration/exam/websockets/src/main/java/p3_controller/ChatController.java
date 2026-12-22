@@ -1,19 +1,20 @@
-package app.chat.p2_business;
+package p3_controller;
 
-import app.chat.p1_database.ChatRepository;
+import p2_dao.ChatRepository;
+import p5_security.xss.XssProtection;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 @Service
-public class ChatService {
+public class ChatController {
     private static final int MAX_ROOM_NAME_LENGTH = 100;
     private static final int MAX_SENDER_LENGTH = 80;
     private static final int MAX_CONTENT_LENGTH = 2000;
 
     private final ChatRepository repository;
 
-    public ChatService(ChatRepository repository) {
+    public ChatController(ChatRepository repository) {
         this.repository = repository;
     }
 
@@ -49,7 +50,7 @@ public class ChatService {
         return repository.save(room, validatedSender, validatedContent);
     }
 
-    // Chat accepts plain text only. Clients must also render messages as text.
+    // Kontrollér længde og indhold, før teksten sendes videre til databasen.
     private String validateText(String value, int maxLength, String field) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(field + " is required");
@@ -59,20 +60,9 @@ public class ChatService {
             throw new IllegalArgumentException(field + " must be at most " + maxLength + " characters");
         }
 
-        if (value.contains("<") || value.contains(">")) {
-            throw new IllegalArgumentException(field + " must not contain < or >");
-        }
-
-        if (containsUnsupportedControlCharacters(value)) {
-            throw new IllegalArgumentException(field + " contains unsupported control characters");
-        }
+        XssProtection.validatePlainText(value, field);
 
         return value.strip();
     }
 
-    // Finder kontroltegn, som ikke er tilladt. Linjeskift og tabulator er tilladt.
-    private boolean containsUnsupportedControlCharacters(String value) {
-        return value.codePoints().anyMatch(character ->
-                Character.isISOControl(character) && character != '\n' && character != '\t');
-    }
 }
