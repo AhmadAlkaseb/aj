@@ -1,7 +1,8 @@
 # SSE – chatrum i terminalen
 
 Programmet læser chatrum fra gRPC-projektets PostgreSQL-database med Server-Sent Events.
-Klienten får hele listen én gang ved tilslutning og derefter kun, når listen ændrer sig.
+Klienten får alle eksisterende rum én gang ved tilslutning.
+Derefter sendes kun nyoprettede rum, én gang til hver tilsluttet klient.
 Serveren kontrollerer databasen hvert andet sekund.
 Klienten holder forbindelsen åben og udskriver nye events som JSON. Der er ingen hjemmeside.
 
@@ -27,9 +28,10 @@ mvn exec:java
 
 Klienten henter automatisk session og CSRF-token, opretter et abonnement og lytter efter data.
 Afslut med **Ctrl+C**. Ved afbrydelse forsøger klienten at forbinde igen efter to sekunder.
-Serveren afslutter normalt en SSE-forbindelse efter fem minutter, hvorefter klienten genforbinder.
+Forbindelsen holdes åben, indtil klienten eller serveren lukker den.
 Ved genforbindelse sendes en frisk startliste. Keep-alive-kommentarer holder forbindelsen aktiv
 uden at gentage listen i terminalen.
+Ændringer og sletninger af eksisterende rum udsendes ikke; strømmen viser nye rum.
 
 Start gRPC-projektet og opret et rum dér for at se listen ændre sig.
 Eksisterende rum vises også. SSE-klienten kan kun modtage data, ikke oprette eller ændre rum.
