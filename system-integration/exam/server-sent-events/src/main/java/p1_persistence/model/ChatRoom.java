@@ -1,4 +1,4 @@
-package app.sse.p1_models;
+package p1_persistence.model;
 
 import java.time.Instant;
 import java.util.UUID;

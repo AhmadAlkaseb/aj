@@ -1,6 +1,6 @@
-package app.sse.p2_repositories;
+package p2_dao;
 
-import app.sse.p1_models.ChatRoom;
+import p1_persistence.model.ChatRoom;
 
 
 import java.util.List;
