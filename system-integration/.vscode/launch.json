@@ -1,0 +1,51 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Main",
+            "request": "launch",
+            "mainClass": "Main",
+            "projectName": "app-grpc-chat"
+        },
+        {
+            "type": "java",
+            "name": "Main",
+            "request": "launch",
+            "mainClass": "Main",
+            "projectName": "dk.exam-graphql"
+        },
+        {
+            "type": "java",
+            "name": "Client",
+            "request": "launch",
+            "mainClass": "Client",
+            "projectName": "app-Server-Sent-Events"
+        },
+        {
+            "type": "java",
+            "name": "Main",
+            "request": "launch",
+            "mainClass": "Main",
+            "projectName": "app-Server-Sent-Events"
+        },
+        {
+            "type": "java",
+            "name": "WebSockets: Server",
+            "request": "launch",
+            "mainClass": "Main",
+            "projectName": "app-websockets",
+            "cwd": "${workspaceFolder}/exam/websockets",
+            "console": "integratedTerminal"
+        },
+        {
+            "type": "java",
+            "name": "WebSockets: Client",
+            "request": "launch",
+            "mainClass": "Client",
+            "projectName": "app-websockets",
+            "cwd": "${workspaceFolder}/exam/websockets",
+            "console": "integratedTerminal"
+        }
+    ]
+}
