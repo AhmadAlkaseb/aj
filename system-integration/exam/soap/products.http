@@ -1,30 +1,40 @@
+# SOAP-produktservice
+# Kør requests i rækkefølgen 1-6. Request 2 giver tokenet, og request 3 giver produkt-id.
+# Ved fejlscenarier: ændr én værdi ad gangen, og gendan den bagefter.
+
+# Fælles variabler
 @baseUrl = http://localhost:8081
 @csrfToken = {{csrf.response.body.$.token}}
 @productId = {{createProduct.response.body.//*[local-name()='id']/text()}}
 
-### 1. Hent WSDL: operationer, datatyper og faults. Forvent HTTP 200.
+### 1. Hent WSDL
+# Formål: se operationer, datatyper og SOAP-fejl.
+# Forventet svar: HTTP 200 med XML.
 # @name wsdl
 GET {{baseUrl}}/services/products?wsdl
 
-### 2. Hent CSRF-token. Forvent HTTP 200 med JSON.
+### 2. Hent CSRF-token
+# Formål: hent tokenet, der bruges i de efterfølgende POST-requests.
+# Forventet svar: HTTP 200 med JSON.
 # @name csrf
 GET {{baseUrl}}/csrf
 
-### 3. Opret produkt (skriv). Forvent HTTP 200 og et genereret id.
+### 3. Opret produkt
+# Forventet svar: HTTP 200 med et genereret id, som gemmes i productId.
 
-# For at få ValidationFault: ændr price til -10.00. Forvent HTTP 500.
-# For at vise afvisning af markup/XSS-forsøg: ændr name til
-# &lt;script&gt;alert(1)&lt;/script&gt; og send igen. Forvent ValidationFault (HTTP 500).
-# For at vise SQL-injection-beskyttelse: ændr name til Robert'); DROP TABLE products;--
+# Afprøv validering og sikkerhed:
+# - Ugyldig pris: price = -10.00 -> HTTP 500 med ValidationFault.
+# - Markup/XSS: name = &lt;script&gt;alert(1)&lt;/script&gt; -> HTTP 500 med ValidationFault.
+# - SQL-injection: name = Robert'); DROP TABLE products;-- -> behandles som tekst.
+# - CSRF: fjern X-CSRF-TOKEN, eller brug 123 -> HTTP 403; produktet oprettes ikke.
+# Gendan gyldige værdier, og opret et produkt før request 4-6.
 
-# For at vise CSRF-beskyttelse: fjern X-CSRF-TOKEN-headeren, eller sæt værdien til 123.
-# Forvent HTTP 403: intet produkt oprettes. Gendan headeren bagefter.
 # @name createProduct
 POST {{baseUrl}}/services/products
 Content-Type: application/soap+xml; charset=utf-8
 X-CSRF-TOKEN: {{csrfToken}}
 
-<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:p="urn:products">
+<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:p="http://example.com/products">
   <s:Body>
     <p:createProduct>
       <name>Håndsæbe</name>
@@ -33,34 +43,42 @@ X-CSRF-TOKEN: {{csrfToken}}
   </s:Body>
 </s:Envelope>
 
-### 4. Hent det oprettede produkt (læs). Forvent HTTP 200.
-# For at få ProductNotFoundFault: erstat {{productId}} i XML med 2147483647
-# (eller et andet positivt id, der ikke findes). Forvent HTTP 500.
-# For at få ValidationFault: erstat id med 0. Forvent HTTP 500.
+### 4. Hent det oprettede produkt
+# Forventet svar: HTTP 200 med produktet fra request 3.
+
+# Afprøv SOAP-fejl:
+# - Ukendt id: erstat productId i XML med et positivt id, der ikke findes,
+#   fx 2147483647 -> HTTP 500 med ProductNotFoundFault.
+# - Ugyldigt id: brug 0 -> HTTP 500 med ValidationFault.
+
 # @name getProduct
 POST {{baseUrl}}/services/products
 Content-Type: application/soap+xml; charset=utf-8
 X-CSRF-TOKEN: {{csrfToken}}
 
-<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:p="urn:products">
+<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:p="http://example.com/products">
   <s:Body>
-    <p:getProduct><id>{{productId}}</id></p:getProduct>
+    <p:getProduct>
+      <id>{{productId}}</id>
+    </p:getProduct>
   </s:Body>
 </s:Envelope>
 
-### 5. Opdater produkt (skriv). Forvent HTTP 200 med nyt navn og pris.
-# For at få ProductNotFoundFault: erstat id med et positivt id, der ikke findes,
-# fx 2147483647. Behold gyldigt navn og pris. Forvent HTTP 500.
+### 5. Opdater produkt
+# Forventet svar: HTTP 200 med nyt navn og pris.
 
-# For at få ValidationFault: ændr price til -10.00, name til tom tekst eller id til 0.
-# Afprøv én ændring ad gangen. Forvent HTTP 500, og produktet ændres ikke.
+# Afprøv SOAP-fejl:
+# - Ukendt id: brug et positivt id, der ikke findes, fx 2147483647,
+#   med gyldigt navn og pris -> HTTP 500 med ProductNotFoundFault.
+# - Ugyldigt input: price = -10.00, tomt name eller id = 0
+#   -> HTTP 500 med ValidationFault; produktet ændres ikke.
 
 # @name updateProduct
 POST {{baseUrl}}/services/products
 Content-Type: application/soap+xml; charset=utf-8
 X-CSRF-TOKEN: {{csrfToken}}
 
-<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:p="urn:products">
+<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:p="http://example.com/products">
   <s:Body>
     <p:updateProduct>
       <id>{{productId}}</id>
@@ -70,12 +88,30 @@ X-CSRF-TOKEN: {{csrfToken}}
   </s:Body>
 </s:Envelope>
 
-### 6. Hent alle produkter (læs). Forvent HTTP 200 med det opdaterede produkt.
+### 6. Hent alle produkter
+# Forventet svar: HTTP 200 med produktlisten, inklusive det opdaterede produkt.
 # @name listProducts
 POST {{baseUrl}}/services/products
 Content-Type: application/soap+xml; charset=utf-8
 X-CSRF-TOKEN: {{csrfToken}}
 
-<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:p="urn:products">
-  <s:Body><p:listProducts/></s:Body>
+<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:p="http://example.com/products">
+  <s:Body>
+    <p:listProducts/>
+  </s:Body>
 </s:Envelope>
+
+### Reference: svarheaders
+# Return of headers:
+# HTTP/1.1 200 — Statuslinje med HTTP-version og statuskode, som angiver resultatet af requesten.
+# X-Content-Type-Options: nosniff — Styrer, om browseren må gætte indholdstypen frem for at følge Content-Type.
+# X-XSS-Protection: 0 — Styrer det gamle XSS-filter i browsere, der understøtter det.
+# Cache-Control: no-cache, no-store, max-age=0, must-revalidate — Angiver regler for lagring, gyldighed og genbrug af svaret i cache.
+# Pragma: no-cache — Ældre header til cacheregler, især for HTTP/1.0-klienter.
+# Expires: 0 — Angiver, hvornår svaret udløber i en cache.
+# X-Frame-Options: DENY — Angiver, om svaret må vises i en frame eller iframe.
+# Content-Security-Policy: default-src 'none'; frame-ancestors 'none' — Angiver browserregler for blandt andet ressourcer, scripts og indlejring.
+# Content-Type: text/xml;charset=UTF-8 — Angiver indholdets medietype og eventuelle tegnkodning.
+# Transfer-Encoding: chunked — Angiver den overførselskodning, der bruges til svarindholdet.
+# Date: Tue, 29 Dec 2026 17:33:20 GMT — Angiver tidspunktet, hvor svaret blev dannet.
+# Connection: close — Angiver regler for forbindelsen, fx om den lukkes eller holdes åben.

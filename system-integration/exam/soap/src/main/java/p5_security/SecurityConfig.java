@@ -7,10 +7,9 @@ import org.springframework.security.web.SecurityFilterChain;
 import p5_security.csrf.CsrfProtection;
 import p5_security.xss.XssProtection;
 
-// Fortæller Spring, at klassen indeholder opsætning.
 @Configuration
 public class SecurityConfig {
-    // Spring bruger metoden til at oprette sikkerhedskontrollerne for HTTP-kald.
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         // Alle må kalde vores adresser uden login. CSRF-kontrollen gælder stadig.

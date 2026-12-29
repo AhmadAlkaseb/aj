@@ -1,6 +1,7 @@
 package p2_dao;
 
 import p1_persistence.model.Product;
+import lombok.RequiredArgsConstructor;
 
 import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -9,6 +10,7 @@ import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@RequiredArgsConstructor
 public class ProductRepository {
     // Håndterer SQL-kald og databaseforbindelser.
     private final JdbcTemplate jdbc;
@@ -16,9 +18,7 @@ public class ProductRepository {
     // Omdanner en række fra databasen til et Product-objekt
     @NonNull
     private final RowMapper<Product> mapper = (rs, row) ->
-            new Product(rs.getInt("id"), rs.getString("name"), rs.getDouble("price"));
-
-    public ProductRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+            new Product(rs.getInt("id"), rs.getString("name"), rs.getFloat("price"));
 
     // Finder et produkt. Optional er tom, hvis id ikke findes.
     public Optional<Product> find(int id) {
@@ -33,7 +33,7 @@ public class ProductRepository {
     }
 
     // Opretter et produkt. RETURNING id giver os databasens genererede id.
-    public Product create(String name, double price) {
+    public Product create(String name, float price) {
         Integer id = jdbc.queryForObject("INSERT INTO products (name, price) VALUES (?, ?) RETURNING id",
                 Integer.class, name, price);
 
@@ -45,7 +45,7 @@ public class ProductRepository {
     }
 
     // Returnerer true, hvis præcis en række blev opdateret.
-    public boolean update(int id, String name, double price) {
+    public boolean update(int id, String name, float price) {
         return jdbc.update("UPDATE products SET name = ?, price = ? WHERE id = ?", name, price, id) == 1;
     }
 }

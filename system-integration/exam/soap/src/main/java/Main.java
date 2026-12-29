@@ -52,12 +52,12 @@ public class Main {
 // HELE KONTRAKTEN
 // definitions er den yderste WSDL-blok. name er servicens navn.
 // xmlns giver forkortelser til navnerum: wsdl = WSDL, xsd = XML Schema,
-// soap12 = SOAP 1.2-beskrivelsen, og tns = vores eget navnerum urn:products.
+// soap12 = SOAP 1.2-beskrivelsen, og tns = vores eget navnerum http://example.com/products.
 // ns1 er endnu en navnerumsforkortelse; den bruges ikke i det viste uddrag.
 // Navnerumsadresser identificerer begreber; de er ikke adressen til vores server.
-// targetNamespace fortæller, at WSDL-definitionerne her tilhører urn:products.
+// targetNamespace fortæller, at WSDL-definitionerne her tilhører http://example.com/products.
 --
-<wsdl:definitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/" xmlns:tns="urn:products" xmlns:soap12="http://schemas.xmlsoap.org/wsdl/soap12/" xmlns:ns1="http://schemas.xmlsoap.org/soap/http" name="ProductService" targetNamespace="urn:products">
+<wsdl:definitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/" xmlns:tns="http://example.com/products" xmlns:soap12="http://schemas.xmlsoap.org/wsdl/soap12/" xmlns:ns1="http://schemas.xmlsoap.org/soap/http" name="ProductService" targetNamespace="http://example.com/products">
 --
 
 // DATA: Hvilke XML-elementer og datatyper kan beskederne indeholde?
@@ -69,11 +69,11 @@ public class Main {
 // fordi begge forkortelser peger på XML Schemas navnerum.
 // targetNamespace er navnerummet for de globale elementer og typer i dette skema.
 // elementFormDefault="unqualified" betyder, at lokale felter som name og price
-// som udgangspunkt ikke skal have navnerumspræfiks; globale elementer tilhører urn:products.
+// som udgangspunkt ikke skal have navnerumspræfiks; globale elementer tilhører http://example.com/products.
 // attributeFormDefault="unqualified" siger det tilsvarende for lokale XML-attributter.
 // version="1.0" er skemaets versionsmærke, ikke SOAP-versionen.
 --
-<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:tns="urn:products" attributeFormDefault="unqualified" elementFormDefault="unqualified" targetNamespace="urn:products" version="1.0">
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:tns="http://example.com/products" attributeFormDefault="unqualified" elementFormDefault="unqualified" targetNamespace="http://example.com/products" version="1.0">
 --
 
 // Et globalt XML-element med navnet createProduct erklæres her.
@@ -109,10 +109,10 @@ public class Main {
 <xs:element minOccurs="0" name="name" type="xs:string"/>
 --
 
-// price er et påkrævet kommatal og svarer til double i Java.
+// price er et påkrævet kommatal og svarer til float i Java.
 // xs:int, som ses ved id nedenfor, er et heltal og svarer til Java int.
 --
-<xs:element name="price" type="xs:double"/>
+<xs:element name="price" type="xs:float"/>
 ...
 </xs:sequence>
 ...
@@ -142,7 +142,7 @@ public class Main {
 <xs:sequence>
 <xs:element name="id" type="xs:int"/>
 <xs:element minOccurs="0" name="name" type="xs:string"/>
-<xs:element name="price" type="xs:double"/>
+<xs:element name="price" type="xs:float"/>
 ...
 </xs:sequence>
 ...
@@ -188,7 +188,7 @@ public class Main {
 <xs:sequence>
 <xs:element name="id" type="xs:int"/>
 <xs:element minOccurs="0" name="name" type="xs:string"/>
-<xs:element name="price" type="xs:double"/>
+<xs:element name="price" type="xs:float"/>
 ...
 </xs:sequence>
 ...
