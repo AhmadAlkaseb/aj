@@ -1,10 +1,14 @@
 name: AJ CI · Change-aware pipeline
 run-name: CI · ${{ github.event_name }} · ${{ github.head_ref || github.ref_name }}
 'on':
-  pull_request: null
+  pull_request:
+    paths-ignore:
+      - system-integration/exam/**
   push:
     branches:
       - main
+    paths-ignore:
+      - system-integration/exam/**
   merge_group: null
   workflow_dispatch: null
 permissions:

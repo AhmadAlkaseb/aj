@@ -97,6 +97,19 @@ class PlanningTests(unittest.TestCase):
     def test_course_exercise_does_not_trigger_application_ci(self):
         self.assertFalse(any(make_plan(['system-integration/assignment-1/rest/pom.xml'])['flags'].values()))
 
+    def test_exam_files_do_not_select_ci_checks(self):
+        plan = make_plan(['system-integration/exam/Dag6.md',
+                          'system-integration/exam/graphql/pom.xml',
+                          'system-integration/exam/compose.yaml'])
+        self.assertEqual(plan['services'], [])
+        self.assertFalse(any(plan['flags'].values()))
+
+    def test_exam_files_do_not_hide_application_changes(self):
+        paths = ['users/src/main/java/com/aj/users/Application.java']
+        mixed = make_plan([*paths, 'system-integration/exam/Dag6.md'])
+        self.assertEqual(mixed['services'], make_plan(paths)['services'])
+        self.assertEqual(mixed['flags'], make_plan(paths)['flags'])
+
     def test_full_release_cannot_select_only_changed_services(self):
         self.assertEqual(make_plan(['frontend/README.md'], full=True)['services'], SERVICES)
 
@@ -158,12 +171,15 @@ class WorkflowTopologyTests(unittest.TestCase):
         self.assertIn('containers', jobs['system']['needs'])
         self.assertEqual(jobs['ready']['if'], 'always()')
 
-    def test_stable_ci_has_no_path_trigger_that_leaves_required_check_pending(self):
+    def test_ci_excludes_only_exam_changes_from_push_and_pull_request(self):
         data = self.workflows['ci.yaml']
         triggers = data.get('on', data.get(True))
         self.assertIn('pull_request', triggers)
         self.assertIn('merge_group', triggers)
-        self.assertIsNone(triggers['pull_request'])
+        self.assertEqual(triggers['pull_request'], {'paths-ignore': ['system-integration/exam/**']})
+        self.assertEqual(triggers['push']['paths-ignore'], ['system-integration/exam/**'])
+        self.assertEqual(triggers['push']['branches'], ['main'])
+        self.assertIsNone(triggers['merge_group'])
 
     def test_publication_requires_release_gate(self):
         jobs = self.workflows['release.yaml']['jobs']
