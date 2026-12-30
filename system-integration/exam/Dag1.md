@@ -318,7 +318,7 @@ Services communicate in two ways:
 - **Synchronously**, for example through REST or gRPC, where the caller waits for a response.
 - **Asynchronously**, through a message broker such as RabbitMQ. The broker only delivers the messages and contains no business logic.
 
-Our own system is an example: users, products, orders and payments are separate services that communicate through RabbitMQ.
+An example is a web shop where users, products, orders and payments are separate services.
 
 **Advantages**
 
@@ -335,12 +335,14 @@ Our own system is an example: users, products, orders and payments are separate 
 
 **Database scaling**
 
-Each service should own its data, and other services may only access it through the service's API or events. In our system, orders and payments each have their own database ([docker-compose.yml, line 221](../docker-compose.yml#L221) and [line 288](../docker-compose.yml#L288)):
+Each service should own its data, and other services may only access it through the service's API or events. Our exam projects are separate applications rather than a full microservices system, but they show the idea. The SOAP API and the WebSocket API each have their own database ([application.properties, line 8](exam/soap/src/main/resources/application.properties#L8) and [application.yml, line 17](exam/websockets/src/main/resources/application.yml#L17)):
 
-```yaml
-"DB_URL": "jdbc:postgresql://orders-db:5432/orders",
-"DB_URL": "jdbc:postgresql://payments-db:5432/payments",
+```text
+SOAP:      jdbc:postgresql://localhost:5432/soap
+WebSocket: jdbc:postgresql://localhost:5432/websocket_chat
 ```
+
+The databases run on the same PostgreSQL server here. To scale them separately, they would need their own servers. Our gRPC and SSE projects do the opposite and share the database `grpc_chat`, which makes them more tightly coupled.
 
 - **Advantage:** each database can be scaled separately, and each service can use the type of database that fits it best.
 - **Disadvantage:** data must sometimes be duplicated between services. The copies are updated through events, so they can be out of date for a short time. This is called **eventual consistency**.

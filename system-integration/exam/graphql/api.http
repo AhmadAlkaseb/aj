@@ -1,35 +1,62 @@
+# Fejl i GraphQL
+# HTTP 200 betyder ikke altid succes: fejl i selve GraphQL-kaldet står i "errors" i svaret.
+# Her står typen i errors[0].extensions.classification, fx BAD_REQUEST eller UNAUTHORIZED.
+# Fejl, som sikkerhedsfiltrene fanger før GraphQL, giver derimod en rigtig HTTP-fejlkode.
+#
+# Fælles fejl, som kan tvinges i alle POST-kald nedenfor:
+# @expect-error 403 - Sæt X-CSRF-TOKEN til "forkert", eller fjern headeren.
+# @expect-error 403 - Tilføj headeren Origin: http://evil.example.
+# @expect-error 405 - Skift POST til GET.
+# @expect-error 415 - Sæt Content-Type til text/plain.
+
 @baseUrl = http://localhost:8081
 @url = {{baseUrl}}/graphql
 
-### 00. Hent CSRF-token først. REST Client skal beholde sessionscookien mellem kald.
+### 00 - Hent CSRF-token først. REST Client skal beholde sessionscookien mellem kald.
 # @name csrf
+# @expect 200
+# @expect-error 403 - Skift GET til POST uden at sende et CSRF-token.
 GET {{baseUrl}}/csrf
 
 
-### 01. Alle bøger — forvent en liste i data.books
+### 01 - Hent alle bøger
+# @name books
+# @expect 200 - En liste i data.books.
+# @expect-error 200 + ValidationError - Ret title til titel i query (feltet findes ikke).
 POST {{url}}
 Content-Type: application/json
 X-CSRF-TOKEN: {{csrf.response.body.$.token}}
 
 {"query": "{ books { id title author } }"}
 
-### 02. Én bog — forvent bogen med id 1
+### 02 - Hent en bog via ID
+# @name book
+# @expect 200 - Bogen med id 2 i data.book.
+# @expect-error 200 + BAD_REQUEST - Sæt id til "abc" (skal være et heltal).
+# @expect-error 200 + ValidationError - Fjern id fra variables (ID! er påkrævet).
+# Et ID, som ikke findes, fx "999999", giver data.book = null uden errors.
 POST {{url}}
 Content-Type: application/json
 X-CSRF-TOKEN: {{csrf.response.body.$.token}}
 
 {"query": "query ($id: ID!) { book(id: $id) { id title author } }", "variables": {"id": "2"}}
 
-### 03. Login — forvent et token i data.login
+### 03 - Login
 # @name login
+# @expect 200 - Et token i data.login.
+# @expect-error 200 + BAD_REQUEST - Sæt password til "forkert".
 POST {{url}}
 Content-Type: application/json
 X-CSRF-TOKEN: {{csrf.response.body.$.token}}
 
 {"query": "mutation ($username: String!, $password: String!) { login(username: $username, password: $password) }", "variables": {"username": "student", "password": "ExamPassword123!"}}
 
-### 04. Opret bog — forvent den nye bog i data.createBook
+### 04 - Opret en bog
 # @name createBook
+# @expect 200 - Den nye bog i data.createBook.
+# @expect-error 200 + BAD_REQUEST - Sæt title til en tom tekst eller "<b>x</b>".
+# @expect-error 200 + UNAUTHORIZED - Fjern hele Authorization-linjen.
+# @expect-error 401 - Brug et ugyldigt token: Authorization: Bearer forkert.
 POST {{url}}
 Content-Type: application/json
 X-CSRF-TOKEN: {{csrf.response.body.$.token}}
@@ -37,7 +64,13 @@ Authorization: Bearer {{login.response.body.$.data.login}}
 
 {"query": "mutation ($title: String!, $author: String!) { createBook(title: $title, author: $author) { id title author } }", "variables": {"title": "Eksamensbogen", "author": "Student"}}
 
-### 05. Slet den oprettede bog — forvent data.deleteBook = true
+### 05 - Slet den oprettede bog
+# @name deleteBook
+# @expect 200 - data.deleteBook = true.
+# @expect-error 200 + BAD_REQUEST - Sæt id til "abc" (skal være et heltal).
+# @expect-error 200 + UNAUTHORIZED - Fjern hele Authorization-linjen.
+# @expect-error 401 - Brug et ugyldigt token: Authorization: Bearer forkert.
+# Kør samme sletning igen: data.deleteBook = false uden errors, da bogen er væk.
 POST {{url}}
 Content-Type: application/json
 X-CSRF-TOKEN: {{csrf.response.body.$.token}}
@@ -45,7 +78,12 @@ Authorization: Bearer {{login.response.body.$.data.login}}
 
 {"query": "mutation ($id: ID!) { deleteBook(id: $id) }", "variables": {"id": "{{createBook.response.body.$.data.createBook.id}}"}}
 
-### 06. Logout — forvent data.logout = true
+### 06 - Logout: tilbagekald dit token
+# @name logout
+# @expect 200 - data.logout = true.
+# @expect-error 200 + UNAUTHORIZED - Fjern hele Authorization-linjen.
+# @expect-error 401 - Kør logout igen med det tilbagekaldte token.
+# Logout skal køres til sidst, da tokenet derefter ikke længere giver adgang.
 POST {{url}}
 Content-Type: application/json
 X-CSRF-TOKEN: {{csrf.response.body.$.token}}

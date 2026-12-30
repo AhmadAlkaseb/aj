@@ -12,13 +12,13 @@ All three are transport protocols, which means they move data between two comput
 - **UDP** has no connection and no guarantees. It just sends packets, which can be lost or arrive in the wrong order. This gives very little overhead.
 - **QUIC** is built on top of UDP but adds reliability itself. It has encryption (TLS 1.3) built in and can carry many independent streams over one connection.
 
-|                  | TCP                                  | UDP                         | QUIC                                     |
-| ---------------- | ------------------------------------ | --------------------------- | ---------------------------------------- |
-| Connection       | Yes                                  | No                          | Yes                                      |
-| Reliable         | Yes                                  | No                          | Yes                                      |
-| Order            | All data in order                    | No guarantee                | In order within each stream              |
-| Encryption       | Added separately with TLS            | Added separately, e.g. DTLS | Always, TLS 1.3 is built in              |
-| Setup before data | 1 round trip, plus 1 for TLS 1.3    | None                        | 1 round trip, or 0 when reconnecting     |
+|                   | TCP                              | UDP                         | QUIC                                 |
+| ----------------- | -------------------------------- | --------------------------- | ------------------------------------ |
+| Connection        | Yes                              | No                          | Yes                                  |
+| Reliable          | Yes                              | No                          | Yes                                  |
+| Order             | All data in order                | No guarantee                | In order within each stream          |
+| Encryption        | Added separately with TLS        | Added separately, e.g. DTLS | Always, TLS 1.3 is built in          |
+| Setup before data | 1 round trip, plus 1 for TLS 1.3 | None                        | 1 round trip, or 0 when reconnecting |
 
 **Head-of-line blocking**
 
@@ -38,14 +38,14 @@ QUIC also identifies a connection by an ID instead of by IP address and port. Th
 
 The three versions have the same methods, status codes and headers. The difference is **how the messages are sent over the network**.
 
-|                       | HTTP/1.1                            | HTTP/2                         | HTTP/3                         |
-| --------------------- | ----------------------------------- | ------------------------------ | ------------------------------ |
-| Transport             | TCP                                 | TCP                            | QUIC (over UDP)                |
-| Format                | Text                                | Binary frames                  | Binary frames                  |
-| Requests per connection | One at a time in practice         | Many at once (multiplexing)    | Many at once (multiplexing)    |
-| Header compression    | No                                  | Yes, HPACK                     | Yes, QPACK                     |
-| Head-of-line blocking | Yes, in HTTP and TCP                | Only in TCP                    | Not between streams            |
-| Encryption            | Optional                            | Optional, but browsers require it | Always                      |
+|                         | HTTP/1.1                  | HTTP/2                            | HTTP/3                      |
+| ----------------------- | ------------------------- | --------------------------------- | --------------------------- |
+| Transport               | TCP                       | TCP                               | QUIC (over UDP)             |
+| Format                  | Text                      | Binary frames                     | Binary frames               |
+| Requests per connection | One at a time in practice | Many at once (multiplexing)       | Many at once (multiplexing) |
+| Header compression      | No                        | Yes, HPACK                        | Yes, QPACK                  |
+| Head-of-line blocking   | Yes, in HTTP and TCP      | Only in TCP                       | Not between streams         |
+| Encryption              | Optional                  | Optional, but browsers require it | Always                      |
 
 **HTTP/1.1** can reuse a connection (keep-alive), but a response must be finished before the next one can be sent. Browsers therefore open several connections, typically up to six per host.
 
@@ -70,13 +70,13 @@ If a client gets a timeout, it does not know whether the request was processed. 
 
 **HTTP verbs**
 
-| Verb                       | Safe (only reads) | Idempotent            |
-| -------------------------- | ----------------- | --------------------- |
-| `GET`, `HEAD`, `OPTIONS`   | Yes               | Yes                   |
-| `PUT`                      | No                | Yes                   |
-| `DELETE`                   | No                | Yes                   |
-| `POST`                     | No                | **No**                |
-| `PATCH`                    | No                | **Not guaranteed**    |
+| Verb                           | Safe (only reads) | Idempotent               |
+| ------------------------------ | ----------------- | ------------------------ |
+| `GET`, `HEAD`, `OPTIONS` | Yes               | Yes                      |
+| `PUT`                        | No                | Yes                      |
+| `DELETE`                     | No                | Yes                      |
+| `POST`                       | No                | **No**             |
+| `PATCH`                      | No                | **Not guaranteed** |
 
 `PATCH` depends on the content: "set the price to 100" gives the same result every time, while "add 10 to the price" does not. The problem therefore mainly affects `POST` and `PATCH`.
 
@@ -87,24 +87,27 @@ If a client gets a timeout, it does not know whether the request was processed. 
 - **Use `PUT` with an ID chosen by the client:** a retry then writes to the same resource instead of creating a new one.
 - **Conditional requests:** the client sends the resource's `ETag` in `If-Match`. If the resource has changed since, the server returns `412 Precondition Failed`.
 
-**Example from our own system**
+**Examples from our REST API**
 
-We use an idempotency key in [Commands.java, lines 24-44](../service-common/src/main/java/com/aj/common/Commands.java#L24-L44):
+- **`PUT` is idempotent:** `update` sets the title and category to the values in the request ([BookDAO.java, lines 78-79](exam/restful/src/main/java/p2_dao/BookDAO.java#L78-L79)). Sending the same request twice gives the same book.
+- **`DELETE` is idempotent:** the first call returns `204`, and the next returns `404` because the book is already gone ([BookController.java, lines 106-110](exam/restful/src/main/java/p3_controller/BookController.java#L106-L110)).
+- **`POST` is not idempotent:** each call creates a new book with a new ID ([BookController.java, lines 62-70](exam/restful/src/main/java/p3_controller/BookController.java#L62-L70)). We do not use an idempotency key, so a retry can create the same book twice.
 
-```java
-String key=ctx.header("Idempotency-Key");
-// ...
-if(!rows.isEmpty()) {
-    Object[] row=(Object[])rows.get(0);
-    if(!hash.equals(row[0])) throw new ConflictResponse("Samme retry-nøgle er brugt med andre oplysninger");
-    ctx.header("Idempotency-Replayed","true");
-    return Json.MAPPER.convertValue(Json.read((String)row[1]),Map.class);
-}
+**Example of a strategy: unique constraint**
+
+Our gRPC API is not a REST API, but it has the same problem when a client retries `CreateRoom`. The room name must be unique in the database ([compose.yaml, line 86](exam/compose.yaml#L86)):
+
+```sql
+name VARCHAR(100) NOT NULL UNIQUE,
 ```
 
-If the key already exists, the saved response is returned and the action is not run again. If the same key is used with different data, the API returns `409 Conflict`. The key is saved in the same transaction as the action, so they either both succeed or both fail. The header is optional, so a request without it has no protection.
+A retry therefore cannot create a duplicate room. The database rejects it, and the client gets `ALREADY_EXISTS` ([ChatGrpcService.java, lines 55-62](exam/gRPC/src/main/java/p4_grpc/ChatGrpcService.java#L55-L62)):
 
-The same problem exists with messages from RabbitMQ, which can be delivered more than once. There we use a unique key in the database with `on conflict(order_guid) do nothing` ([OrderController.java, line 136](../orders/src/main/java/app/controller/OrderController.java#L136)).
+```java
+Status status = "23505".equals(exception.getSQLState())
+        ? Status.ALREADY_EXISTS.withDescription("A chat room with that name already exists")
+        : Status.INTERNAL.withDescription("Could not create chat room");
+```
 
 ## 20. Explain what does a SOAP API consist of, including typical use cases, advantages and disadvantages
 
@@ -267,14 +270,14 @@ The path `/services` comes from `cxf.path` in [application.properties](exam/soap
 
 **How Java becomes WSDL**
 
-| Java                          | WSDL                                       |
-| ----------------------------- | ------------------------------------------ |
-| `serviceName`                 | `<wsdl:service name="ProductService">`     |
-| `@WebMethod`                  | `<wsdl:operation>`                         |
-| `@WebParam(name = "price")`   | `<xs:element name="price">`                |
-| `Product`                     | `<xs:complexType name="Product">`          |
-| `throws ValidationFault`      | `<wsdl:fault name="ValidationFault">`      |
-| `SOAP12HTTP_BINDING`          | `<soap12:binding>`                         |
+| Java                          | WSDL                                     |
+| ----------------------------- | ---------------------------------------- |
+| `serviceName`               | `<wsdl:service name="ProductService">` |
+| `@WebMethod`                | `<wsdl:operation>`                     |
+| `@WebParam(name = "price")` | `<xs:element name="price">`            |
+| `Product`                   | `<xs:complexType name="Product">`      |
+| `throws ValidationFault`    | `<wsdl:fault name="ValidationFault">`  |
+| `SOAP12HTTP_BINDING`        | `<soap12:binding>`                     |
 
 The alternative is **contract-first**, where the WSDL is written first and the Java code is generated from it. Code-first is faster to develop, but a change in the Java code can change the contract by accident.
 
@@ -370,10 +373,10 @@ The message becomes `Reason`, and `faultInfo` becomes `Detail`.
 
 **3. No unnecessary information:** The two faults only contain what the client needs: the name of the field, or the ID that was not found. They do not contain SQL, table names or stack traces, which could help an attacker.
 
-| Fault                  | Used when                                | Detail      |
-| ---------------------- | ---------------------------------------- | ----------- |
-| `ValidationFault`      | ID, name or price is invalid             | `field`     |
-| `ProductNotFoundFault` | The ID is valid, but does not exist      | `productId` |
+| Fault                    | Used when                           | Detail        |
+| ------------------------ | ----------------------------------- | ------------- |
+| `ValidationFault`      | ID, name or price is invalid        | `field`     |
+| `ProductNotFoundFault` | The ID is valid, but does not exist | `productId` |
 
 **Security that is not handled by faults**
 
@@ -395,14 +398,14 @@ Our tests are HTTP requests in [products.http](exam/soap/products.http), which a
 2. Start the API from the `exam/soap` folder: `mvn spring-boot:run`
 3. Open `products.http` and send the requests from the top. The products are reset to 50 examples each time the API starts.
 
-| Request              | Expected result                            |
-| -------------------- | ------------------------------------------ |
-| 1. Get the WSDL      | `200` and the contract                     |
-| 2. Get a CSRF token  | `200` and a token in JSON                  |
-| 3. `createProduct`   | `200` and the new product with an ID       |
-| 4. `getProduct`      | `200` and the same product                 |
-| 5. `updateProduct`   | `200` and the new name and price           |
-| 6. `listProducts`    | `200` and all products                     |
+| Request              | Expected result                        |
+| -------------------- | -------------------------------------- |
+| 1. Get the WSDL      | `200` and the contract               |
+| 2. Get a CSRF token  | `200` and a token in JSON            |
+| 3. `createProduct` | `200` and the new product with an ID |
+| 4. `getProduct`    | `200` and the same product           |
+| 5. `updateProduct` | `200` and the new name and price     |
+| 6. `listProducts`  | `200` and all products               |
 
 **A successful call: `createProduct`**
 
@@ -465,9 +468,9 @@ Response, HTTP `500`:
 
 **Other errors that can be shown**
 
-| Change in the request                              | Result                                              |
-| -------------------------------------------------- | --------------------------------------------------- |
-| Name is `&lt;script&gt;alert(1)&lt;/script&gt;`     | `500` with `ValidationFault`, field `name`          |
-| `getProduct` with ID `2147483647`                  | `500` with `ProductNotFoundFault`                   |
-| Name is `Robert'); DROP TABLE products;--`         | `200`. It is saved as normal text and not run as SQL |
-| CSRF token is `123`                                | `403` with an empty body                            |
+| Change in the request                             | Result                                                 |
+| ------------------------------------------------- | ------------------------------------------------------ |
+| Name is `&lt;script&gt;alert(1)&lt;/script&gt;` | `500` with `ValidationFault`, field `name`       |
+| `getProduct` with ID `2147483647`             | `500` with `ProductNotFoundFault`                  |
+| Name is `Robert'); DROP TABLE products;--`      | `200`. It is saved as normal text and not run as SQL |
+| CSRF token is `123`                             | `403` with an empty body                             |

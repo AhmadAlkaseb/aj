@@ -5,7 +5,6 @@ import jakarta.servlet.http.*;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
@@ -68,10 +67,9 @@ public class BearerTokenFilter extends OncePerRequestFilter {
 
                 if (user.isEmpty()) { response.sendError(401); return; }
 
-                // Opret Spring Securitys loginoplysninger med brugernavn og rollen USER.
+                // Opret Spring Securitys loginoplysninger med brugernavn og uden roller.
                 // Tokenet gemmes som credentials, så logout kan tilbagekalde det.
-                var principal = new UsernamePasswordAuthenticationToken(user.get().getUsername(), token,
-                        List.of(new SimpleGrantedAuthority("ROLE_USER")));
+                var principal = new UsernamePasswordAuthenticationToken(user.get().getUsername(), token, List.of());
 
                 // Gør brugeren tilgængelig for adgangskontrol, fx @PreAuthorize.
                 SecurityContextHolder.getContext().setAuthentication(principal);
