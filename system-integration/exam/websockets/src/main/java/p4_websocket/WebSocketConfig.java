@@ -27,9 +27,10 @@ public class WebSocketConfig implements WebSocketConfigurer {
         registry
                 // Forbindelser til /ws/chat håndteres af ChatHandler.
                 .addHandler(chatHandler, "/ws/chat")
+
                 // Afviser browserforespørgsler fra andre origins end de tilladte.
-                // En origin består af protokol, værtsnavn og eventuel port.
                 .setAllowedOrigins(allowedOrigins)
+
                 // Kontrollerer sessionen og overfører CSRF-tokenet før åbningen.
                 .addInterceptors(new CsrfHandshakeInterceptor());
     }

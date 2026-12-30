@@ -18,11 +18,11 @@ import java.util.concurrent.TimeUnit;
 
 import static org.hamcrest.Matchers.equalTo;
 
-// Kun en testklient: starter ingen server, bruger ingen mocks og sletter ingen data.
-// Sender samme JSON-beskeder som terminaleksemplet i README.
 public final class WebSocketTestClient implements AutoCloseable, Session.Listener.AutoDemanding {
+    private static final int TIMEOUT_SECONDS = 10;
+
     private final ObjectMapper json = new ObjectMapper();
-    private final Map<String, CompletableFuture<String>> pending = new ConcurrentHashMap<>();
+    private final Map<String, CompletableFuture<String>> pendingRequests = new ConcurrentHashMap<>();
     private final URI server;
     private final WebSocketClient client;
     private Session session;
@@ -30,66 +30,107 @@ public final class WebSocketTestClient implements AutoCloseable, Session.Listene
 
     WebSocketTestClient(URI server) {
         this.server = server;
-        var tls = new SslContextFactory.Client();
-        tls.setTrustStorePath(Path.of(System.getenv().getOrDefault(
-                "SSL_KEY_STORE", "certs/localhost.p12").replaceFirst("^file:", "")).toAbsolutePath().toString());
-        tls.setTrustStorePassword(System.getenv().getOrDefault("SSL_KEY_STORE_PASSWORD", "local_dev_password"));
-        tls.setTrustStoreType("PKCS12");
-        var http = new HttpClient();
-        http.setSslContextFactory(tls);
-        client = new WebSocketClient(http);
+        client = createWebSocketClient();
     }
 
-    ValidatableResponse callEndpoint(String endpoint, String operation, Map<String, String> body) throws Exception {
-        if (session == null) connect(endpoint);
+    // Kald af chatoperationer
+
+    ValidatableResponse callEndpoint(String endpoint, String operation, Map<String, String> payload) throws Exception {
+        if (session == null) {
+            connect(endpoint);
+        }
         if (!endpoint.equals(connectedEndpoint)) {
             throw new IllegalArgumentException("Denne forbindelse er åbnet til " + connectedEndpoint);
         }
-        return send(operation, body);
+        return send(operation, payload);
+    }
+
+    // Hjælpemetoder til TLS og åbning af forbindelsen
+
+    private WebSocketClient createWebSocketClient() {
+        String certificatePath = System.getenv().getOrDefault("SSL_KEY_STORE", "certs/localhost.p12");
+        String certificatePassword = System.getenv().getOrDefault("SSL_KEY_STORE_PASSWORD", "local_dev_password");
+        Path trustStore = Path.of(certificatePath.replaceFirst("^file:", "")).toAbsolutePath();
+
+        // Stol på projektets lokale certifikat, og behold kontrollen af værtsnavnet.
+        SslContextFactory.Client tls = new SslContextFactory.Client();
+        tls.setTrustStorePath(trustStore.toString());
+        tls.setTrustStorePassword(certificatePassword);
+        tls.setTrustStoreType("PKCS12");
+
+        HttpClient http = new HttpClient();
+        http.setSslContextFactory(tls);
+        return new WebSocketClient(http);
     }
 
     private void connect(String endpoint) throws Exception {
         client.start();
-        // GET /csrf: Samme HTTP-klient beholder sessionscookien til handshaket.
-        var csrf = client.getHttpClient().newRequest(server.resolve("/csrf"))
-                .timeout(10, TimeUnit.SECONDS).send();
-        if (csrf.getStatus() != 200) throw new IllegalStateException("GET /csrf gav HTTP " + csrf.getStatus());
-        String token = json.readTree(csrf.getContentAsString()).required("token").asText();
+        String token = fetchCsrfToken();
+        openWebSocket(endpoint);
+        verifyHandshake();
 
-        // GET endpoint med WebSocket Upgrade. Der bruges ikke POST til chatoperationerne.
-        var upgrade = new ClientUpgradeRequest();
+        // Kontroller, at serveren godkender tokenet, før testen sender chatoperationer.
+        send("authenticate", Map.of("token", token)).body("type", equalTo("authenticated"));
+    }
+
+    private String fetchCsrfToken() throws Exception {
+        // Samme HTTP-klient beholder sessionscookien til WebSocket-handshaket.
+        var response = client.getHttpClient().newRequest(server.resolve("/csrf"))
+                .timeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .send();
+
+        if (response.getStatus() != 200) {
+            throw new IllegalStateException("GET /csrf gav HTTP " + response.getStatus());
+        }
+        return json.readTree(response.getContentAsString()).required("token").asText();
+    }
+
+    private void openWebSocket(String endpoint) throws Exception {
+        ClientUpgradeRequest upgrade = new ClientUpgradeRequest();
         upgrade.setHeader("Origin", "https://" + server.getRawAuthority());
-        session = client.connect(this, URI.create("wss://" + server.getRawAuthority() + endpoint), upgrade)
-                .get(10, TimeUnit.SECONDS);
+
+        URI socketUri = URI.create("wss://" + server.getRawAuthority() + endpoint);
+        session = client.connect(this, socketUri, upgrade).get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
         connectedEndpoint = endpoint;
+    }
+
+    private void verifyHandshake() {
+        // WebSocket åbnes med GET og HTTP 101, ikke med POST.
         if (!"GET".equals(session.getUpgradeRequest().getMethod())
                 || session.getUpgradeResponse().getStatusCode() != 101) {
             throw new IllegalStateException("Forventede GET med HTTP 101 Switching Protocols");
         }
-        send("authenticate", Map.of("token", token)).body("type", equalTo("authenticated"));
     }
 
-    private ValidatableResponse send(String operation, Map<String, String> body) throws Exception {
-        String id = UUID.randomUUID().toString();
+    // Afsendelse af forespørgsler og klargøring af testsvar
+
+    private ValidatableResponse send(String operation, Map<String, String> payload) throws Exception {
+        String requestId = UUID.randomUUID().toString();
         var response = new CompletableFuture<String>();
-        pending.put(id, response);
+        pendingRequests.put(requestId, response);
         try {
             session.sendText(json.writeValueAsString(Map.of(
-                    "type", operation, "requestId", id, "payload", body)),
+                    "type", operation, "requestId", requestId, "payload", payload)),
                     Callback.from(() -> {}, response::completeExceptionally));
             // Matcherne kontrollerer en WebSocket-besked, ikke en HTTP-statuskode.
             return new ResponseBuilder().setContentType("application/json")
-                    .setBody(response.get(10, TimeUnit.SECONDS)).build().then();
+                    .setBody(response.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)).build().then();
         } finally {
-            pending.remove(id);
+            pendingRequests.remove(requestId);
         }
     }
+
+    // WebSocket-hændelser
 
     @Override
     public void onWebSocketText(String message) {
         try {
-            var response = pending.get(json.readTree(message).path("requestId").asText());
-            if (response != null) response.complete(message);
+            String requestId = json.readTree(message).path("requestId").asText();
+            CompletableFuture<String> response = pendingRequests.get(requestId);
+            // Kun svaret med det rigtige requestId afslutter den ventende forespørgsel.
+            if (response != null) {
+                response.complete(message);
+            }
         } catch (Exception error) {
             onWebSocketError(error);
         }
@@ -97,7 +138,7 @@ public final class WebSocketTestClient implements AutoCloseable, Session.Listene
 
     @Override
     public void onWebSocketError(Throwable error) {
-        pending.values().forEach(response -> response.completeExceptionally(error));
+        pendingRequests.values().forEach(response -> response.completeExceptionally(error));
     }
 
     @Override
@@ -105,10 +146,14 @@ public final class WebSocketTestClient implements AutoCloseable, Session.Listene
         onWebSocketError(new IllegalStateException("WebSocket lukket: " + status + " " + reason));
     }
 
+    // Oprydning og nedlukning
+
     @Override
     public void close() throws Exception {
         try {
-            if (session != null) session.close();
+            if (session != null) {
+                session.close();
+            }
         } finally {
             client.stop();
         }

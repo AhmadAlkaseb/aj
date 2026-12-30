@@ -11,6 +11,7 @@ import static org.hamcrest.Matchers.*;
 class ChatApiTest {
     private static final URI SERVER = URI.create(
             System.getenv().getOrDefault("CHAT_SERVER_URL", "https://localhost"));
+            
     private WebSocketTestClient client;
 
     @BeforeEach

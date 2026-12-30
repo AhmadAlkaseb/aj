@@ -22,6 +22,7 @@ public class CsrfHandshakeInterceptor implements HandshakeInterceptor {
             WebSocketHandler handler,
             Map<String, Object> attributes) {
 
+        // Afviser forbindelsen, hvis requesten ikke er en servlet-request. Ellers gemmes den som servletRequest.
         if (!(request instanceof ServletServerHttpRequest servletRequest)) {
             return false;
         }
@@ -35,6 +36,7 @@ public class CsrfHandshakeInterceptor implements HandshakeInterceptor {
         }
 
         CsrfToken csrfToken = (CsrfToken) httpRequest.getAttribute(CsrfToken.class.getName());
+        
         if (csrfToken == null) {
             return false;
         }
@@ -44,9 +46,7 @@ public class CsrfHandshakeInterceptor implements HandshakeInterceptor {
         return true;
     }
 
-    // Spring kalder afterHandshake efter forsøget på at åbne forbindelsen.
-    // Den kan bruges til fx logning eller oprydning, også hvis handshaket fejlede.
-    // Den kaldes ikke, når den efterfølgende chatsamtale slutter.
+    // Kræves af HandshakeInterceptor, men vi har ingen opgaver efter handshaket.
     @Override
     public void afterHandshake(
             ServerHttpRequest request,

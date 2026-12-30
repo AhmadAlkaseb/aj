@@ -16,6 +16,7 @@ public final class XssProtection {
         if (value.contains("<") || value.contains(">")) {
             throw new IllegalArgumentException(field + " must not contain < or >");
         }
+        
         // Bevar den eksisterende regel: linjeskift og tabulator er tilladt, andre kontroltegn afvises.
         if (value.codePoints().anyMatch(character ->
                 Character.isISOControl(character) && character != '\n' && character != '\t')) {

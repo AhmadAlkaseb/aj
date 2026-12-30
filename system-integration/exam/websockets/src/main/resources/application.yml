@@ -1,16 +1,26 @@
 server:
-  http2:
-    enabled: false
   ssl:
+    # Aktiverer TLS, så serveren bruger HTTPS og WSS.
     enabled: true
+
+    # Fil med serverens certifikat og private nøgle. SSL_KEY_STORE kan ændre filstien.
     key-store: ${SSL_KEY_STORE:file:./certs/localhost.p12}
+    
+    # Adgangskoden hentes fra SSL_KEY_STORE_PASSWORD; ellers bruges local_dev_password.
     key-store-password: ${SSL_KEY_STORE_PASSWORD:local_dev_password}
+    
+    # Angiver filformatet for certifikatet og den private nøgle.
     key-store-type: PKCS12
   servlet:
     session:
       cookie:
+        # Forhindrer JavaScript i browseren i at læse sessionscookien.
         http-only: true
+
+        # Cookien må kun sendes over sikre forbindelser, fx HTTPS.
         secure: true
+        
+        # Browseren sender kun cookien ved forespørgsler fra samme site.
         same-site: strict
 spring:
   datasource:

@@ -5,11 +5,9 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class Main {
 
     public static void main(String[] args) {
-        int port = 443;
-        String origin = port == 443 ? "https://localhost" : "https://localhost:" + port;
-
+        // Starter serveren på port 443 og tillader WebSocket-kald fra https://localhost.
         new SpringApplicationBuilder(Main.class)
-                .properties("server.port=" + port, "chat.allowed-origins=" + origin)
+                .properties("server.port=443", "chat.allowed-origins=https://localhost")
                 .run(args);
     }
 }

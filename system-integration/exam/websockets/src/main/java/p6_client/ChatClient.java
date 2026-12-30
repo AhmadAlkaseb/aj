@@ -17,52 +17,35 @@ import org.eclipse.jetty.websocket.api.Session;
 import org.eclipse.jetty.websocket.client.ClientUpgradeRequest;
 import org.eclipse.jetty.websocket.client.WebSocketClient;
 
-// Samme HTTP/1.1-klient bevarer sessionscookien fra /csrf til WebSocket-handshaket.
 public final class ChatClient implements AutoCloseable, Session.Listener.AutoDemanding {
+    private static final int TIMEOUT_SECONDS = 10;
+
     private final ObjectMapper json = new ObjectMapper();
     private final WebSocketClient client;
-    private final Consumer<JsonNode> messages;
-    private final Consumer<String> errors;
-    private final Map<String, CompletableFuture<JsonNode>> pending = new ConcurrentHashMap<>();
+    private final Consumer<JsonNode> onMessage;
+    private final Consumer<String> onError;
+    private final Map<String, CompletableFuture<JsonNode>> pendingRequests = new ConcurrentHashMap<>();
     private Session session;
     private volatile boolean closing;
 
-    public ChatClient(Consumer<JsonNode> messages, Consumer<String> errors) {
-        this.messages = messages;
-        this.errors = errors;
-        HttpClient http = new HttpClient();
-        // Stol på projektets lokale certifikat, og behold kontrollen af værtsnavnet.
-        SslContextFactory.Client tls = new SslContextFactory.Client();
-        tls.setTrustStorePath(Path.of(System.getenv().getOrDefault(
-                "SSL_KEY_STORE", "certs/localhost.p12").replaceFirst("^file:", "")).toAbsolutePath().toString());
-        tls.setTrustStorePassword(System.getenv().getOrDefault("SSL_KEY_STORE_PASSWORD", "local_dev_password"));
-        tls.setTrustStoreType("PKCS12");
-        http.setSslContextFactory(tls);
-        client = new WebSocketClient(http);
+    public ChatClient(Consumer<JsonNode> onMessage, Consumer<String> onError) {
+        this.onMessage = onMessage;
+        this.onError = onError;
+        client = createWebSocketClient();
     }
+
+    // Forbindelse og chatoperationer
 
     public void connect(URI server) throws Exception {
         if (!"https".equals(server.getScheme()) || server.getHost() == null) {
             throw new IllegalArgumentException("Serveradressen skal være https://værtsnavn[:port]");
         }
+
         client.start();
-        // 1. Hent CSRF-tokenet. HTTP-klienten gemmer automatisk sessionscookien fra svaret.
-        var response = client.getHttpClient().newRequest(server.resolve("/csrf"))
-                .timeout(10, TimeUnit.SECONDS).send();
-        if (response.getStatus() != 200) {
-            throw new IllegalStateException("Kunne ikke hente CSRF-token: HTTP " + response.getStatus());
-        }
-        // 2. Læs tokenet fra serverens JSON-svar: { "token": "..." }.
-        String token = json.readTree(response.getContentAsString()).required("token").asText();
-        ClientUpgradeRequest upgrade = new ClientUpgradeRequest();
-        upgrade.setHeader("Origin", "https://" + server.getRawAuthority());
-        // 3. Send tokenet som header ved åbningen. Samme HTTP-klient sender sessionscookien med.
-        // Serverens egentlige tokenkontrol sker i authenticate-beskeden nedenfor.
-        upgrade.setHeader("X-CSRF-TOKEN", token);
-        URI socket = URI.create("wss://" + server.getRawAuthority() + "/ws/chat");
-        session = client.connect(this, socket, upgrade).get(10, TimeUnit.SECONDS);
-        // 4. Send tokenet som første WebSocket-besked, og vent på serverens bekræftelse.
-        // ChatHandler sammenligner det med tokenet fra sessionen. Et forkert token afvises.
+        String token = fetchCsrfToken(server);
+        openWebSocket(server, token);
+
+        // Vent på, at serveren godkender tokenet, før chatten kan bruges.
         request("authenticate", Map.of("token", token));
     }
 
@@ -78,33 +61,89 @@ public final class ChatClient implements AutoCloseable, Session.Listener.AutoDem
         request("chat", Map.of("room_id", room, "sender", sender, "content", content));
     }
 
+    public boolean isOpen() {
+        return session != null && session.isOpen();
+    }
+
+    // Hjælpemetoder til TLS og åbning af forbindelsen
+
+    private WebSocketClient createWebSocketClient() {
+        String certificatePath = System.getenv().getOrDefault("SSL_KEY_STORE", "certs/localhost.p12");
+        String certificatePassword = System.getenv().getOrDefault("SSL_KEY_STORE_PASSWORD", "local_dev_password");
+        Path trustStore = Path.of(certificatePath.replaceFirst("^file:", "")).toAbsolutePath();
+
+        // Stol på projektets lokale certifikat, og behold kontrollen af værtsnavnet.
+        SslContextFactory.Client tls = new SslContextFactory.Client();
+        tls.setTrustStorePath(trustStore.toString());
+        tls.setTrustStorePassword(certificatePassword);
+        tls.setTrustStoreType("PKCS12");
+
+        HttpClient http = new HttpClient();
+        http.setSslContextFactory(tls);
+        return new WebSocketClient(http);
+    }
+
+    private String fetchCsrfToken(URI server) throws Exception {
+        // HTTP-klienten gemmer automatisk sessionscookien til WebSocket-handshaket.
+        var response = client.getHttpClient().newRequest(server.resolve("/csrf"))
+                .timeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .send();
+
+        if (response.getStatus() != 200) {
+            throw new IllegalStateException("Kunne ikke hente CSRF-token: HTTP " + response.getStatus());
+        }
+
+        return json.readTree(response.getContentAsString()).required("token").asText();
+    }
+
+    private void openWebSocket(URI server, String token) throws Exception {
+        ClientUpgradeRequest upgrade = new ClientUpgradeRequest();
+        upgrade.setHeader("Origin", "https://" + server.getRawAuthority());
+        upgrade.setHeader("X-CSRF-TOKEN", token);
+
+        URI socketUri = URI.create("wss://" + server.getRawAuthority() + "/ws/chat");
+        session = client.connect(this, socketUri, upgrade).get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+    }
+
+    // Afsendelse af forespørgsler
+
     private JsonNode request(String type, Map<String, String> payload) throws Exception {
-        String id = UUID.randomUUID().toString();
+        String requestId = UUID.randomUUID().toString();
         CompletableFuture<JsonNode> result = new CompletableFuture<>();
-        pending.put(id, result);
+        pendingRequests.put(requestId, result);
         try {
             session.sendText(json.writeValueAsString(Map.of(
-                    "type", type, "requestId", id, "payload", payload)),
+                    "type", type, "requestId", requestId, "payload", payload)),
                     Callback.from(() -> {}, result::completeExceptionally));
-            return result.get(10, TimeUnit.SECONDS);
+            return result.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } finally {
-            pending.remove(id);
+            pendingRequests.remove(requestId);
         }
     }
+
+    // WebSocket-hændelser
 
     @Override
     public void onWebSocketText(String text) {
         try {
             JsonNode response = json.readTree(text);
+            String type = response.path("type").asText();
+            String requestId = response.path("requestId").asText();
             JsonNode payload = response.path("payload");
-            CompletableFuture<JsonNode> result = pending.get(response.path("requestId").asText());
-            if ("error".equals(response.path("type").asText())) {
-                String error = payload.path("code").asText() + ": " + payload.path("message").asText();
-                if (result != null) result.completeExceptionally(new IllegalStateException(error));
-                else errors.accept(error);
-            } else {
-                if ("chatMessage".equals(response.path("type").asText())) messages.accept(payload);
-                if (result != null) result.complete(payload);
+            CompletableFuture<JsonNode> result = pendingRequests.get(requestId);
+
+            if ("error".equals(type)) {
+                handleErrorResponse(payload, result);
+                return;
+            }
+
+            if ("chatMessage".equals(type)) {
+                onMessage.accept(payload);
+            }
+
+            // Giv svaret til den forespørgsel, der venter på dette requestId.
+            if (result != null) {
+                result.complete(payload);
             }
         } catch (Exception exception) {
             onWebSocketError(exception);
@@ -113,25 +152,43 @@ public final class ChatClient implements AutoCloseable, Session.Listener.AutoDem
 
     @Override
     public void onWebSocketError(Throwable error) {
-        pending.values().forEach(future -> future.completeExceptionally(error));
-        if (!closing) errors.accept("Chatforbindelsen fejlede: " + error.getMessage());
+        failPendingRequests(error);
+        if (!closing) {
+            onError.accept("Chatforbindelsen fejlede: " + error.getMessage());
+        }
     }
 
     @Override
     public void onWebSocketClose(int status, String reason) {
-        pending.values().forEach(future -> future.completeExceptionally(
-                new IllegalStateException("Forbindelsen blev lukket: " + status + " " + reason)));
-        if (!closing) errors.accept("Forbindelsen er lukket (" + status + ").");
+        failPendingRequests(new IllegalStateException("Forbindelsen blev lukket: " + status + " " + reason));
+        if (!closing) {
+            onError.accept("Forbindelsen er lukket (" + status + ").");
+        }
     }
 
-    public boolean isOpen() {
-        return session != null && session.isOpen();
+    // Hjælpemetoder til fejl
+
+    private void handleErrorResponse(JsonNode payload, CompletableFuture<JsonNode> result) {
+        String error = payload.path("code").asText() + ": " + payload.path("message").asText();
+        if (result != null) {
+            result.completeExceptionally(new IllegalStateException(error));
+        } else {
+            onError.accept(error);
+        }
     }
+
+    private void failPendingRequests(Throwable error) {
+        pendingRequests.values().forEach(future -> future.completeExceptionally(error));
+    }
+
+    // Oprydning og nedlukning
 
     @Override
     public void close() throws Exception {
         closing = true;
-        if (session != null) session.close();
+        if (session != null) {
+            session.close();
+        }
         client.stop();
     }
 }
