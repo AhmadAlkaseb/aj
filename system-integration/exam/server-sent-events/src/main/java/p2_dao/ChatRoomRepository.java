@@ -1,20 +1,16 @@
 package p2_dao;
 
+import lombok.RequiredArgsConstructor;
 import p1_persistence.model.ChatRoom;
-
-
 import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@RequiredArgsConstructor
 public class ChatRoomRepository {
     private final JdbcTemplate jdbc;
-
-    public ChatRoomRepository(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
-    }
 
     public List<ChatRoom> findAll() {
         // Fixed SQL: no browser input is inserted into the query.
@@ -22,4 +18,5 @@ public class ChatRoomRepository {
                 (row, index) -> new ChatRoom(row.getObject("id", UUID.class),
                         row.getString("name"), row.getTimestamp("created_at").toInstant()));
     }
+    
 }

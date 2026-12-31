@@ -32,6 +32,7 @@ class RoomApiTest {
 
                 // Then: Kontrollér status, svartype og den første event.
                 .then().statusCode(200)
+                
                 // Statuslinjen fra serverens rigtige HTTP-svar viser protokolversionen.
                 .statusLine(startsWith("HTTP/1.1"))
                 .contentType("text/event-stream")
